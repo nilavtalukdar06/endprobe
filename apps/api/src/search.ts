@@ -24,9 +24,7 @@ export type Page = z.infer<typeof pagePayload>["metadata"] & {
 };
 
 export type Docs = {
-  /** Every page of the documentation. */
   pages: () => Promise<Page[]>;
-  /** For each query, the URLs of the matching pages, best first. */
   search: (queries: string[], signal: AbortSignal) => Promise<string[][]>;
 };
 

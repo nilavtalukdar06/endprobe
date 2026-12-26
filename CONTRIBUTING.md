@@ -88,11 +88,11 @@ to build.
 npm workspace. The MCP server does not use it, and you do not need it to test
 your APIs.
 
-| Route | Response |
-| --- | --- |
-| `GET /` | The service name |
-| `GET /health` | `{"status":"ok"}` |
-| `POST /chat` | A streamed answer from the documentation chatbot |
+| Route         | Response                                         |
+| ------------- | ------------------------------------------------ |
+| `GET /`       | The service name                                 |
+| `GET /health` | `{"status":"ok"}`                                |
+| `POST /chat`  | A streamed answer from the documentation chatbot |
 
 Routes are in `apps/api/src/index.ts`. There is no authentication.
 
@@ -125,12 +125,12 @@ bun install
 bun run ingest:docs
 ```
 
-| Variable | Purpose |
-| --- | --- |
-| `OPENAI_API_KEY` | Your OpenAI key |
-| `QDRANT_URL` | The address of your Qdrant server |
-| `QDRANT_API_KEY` | Only if your Qdrant server asks for one |
-| `QDRANT_COLLECTION` | Defaults to `api-testing-docs` |
+| Variable            | Purpose                                 |
+| ------------------- | --------------------------------------- |
+| `OPENAI_API_KEY`    | Your OpenAI key                         |
+| `QDRANT_URL`        | The address of your Qdrant server       |
+| `QDRANT_API_KEY`    | Only if your Qdrant server asks for one |
+| `QDRANT_COLLECTION` | Defaults to `api-testing-docs`          |
 
 Pages are split at their headings.
 [Chonkie](https://github.com/chonkie-inc/chonkiejs) then splits longer sections
@@ -171,14 +171,14 @@ To set it up:
 
 When you deploy, set these variables:
 
-| Where | Variable | Value |
-| --- | --- | --- |
-| API | `OPENAI_API_KEY` | Your key |
-| API | `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION` | The same as for indexing. The server must be reachable from the internet |
-| API | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Where questions are counted. Vercel's Upstash integration sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which work too |
-| API | `ALLOWED_ORIGINS` | The address of the website, such as `https://docs.example.com`. Separate several with commas. If it is empty, every site may use the chatbot |
-| API | `CHAT_DAILY_LIMIT` | Optional. Questions a day from everyone together. The default is 300, and `0` turns the chatbot off |
-| Website, when it is built | `VITE_API_URL` | The address of the API, without a slash at the end |
+| Where                     | Variable                                             | Value                                                                                                                                        |
+| ------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| API                       | `OPENAI_API_KEY`                                     | Your key                                                                                                                                     |
+| API                       | `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION`  | The same as for indexing. The server must be reachable from the internet                                                                     |
+| API                       | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Where questions are counted. Vercel's Upstash integration sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which work too                     |
+| API                       | `ALLOWED_ORIGINS`                                    | The address of the website, such as `https://docs.example.com`. Separate several with commas. If it is empty, every site may use the chatbot |
+| API                       | `CHAT_DAILY_LIMIT`                                   | Optional. Questions a day from everyone together. The default is 300, and `0` turns the chatbot off                                          |
+| Website, when it is built | `VITE_API_URL`                                       | The address of the API, without a slash at the end                                                                                           |
 
 Without `VITE_API_URL`, the built site has no **Ask AI** button.
 
@@ -201,11 +201,11 @@ answer. The API does not save conversations, and asks OpenAI not to store them.
 Each question costs you money: usually 6,000 to 8,000 input tokens, and more
 when the model opens other pages. The API limits how many it answers:
 
-| Limit | Value |
-| --- | --- |
-| Per visitor | 10 questions a minute and 50 a day |
-| Everyone together | `CHAT_DAILY_LIMIT` a day |
-| Time for one answer | 90 seconds |
+| Limit               | Value                              |
+| ------------------- | ---------------------------------- |
+| Per visitor         | 10 questions a minute and 50 a day |
+| Everyone together   | `CHAT_DAILY_LIMIT` a day           |
+| Time for one answer | 90 seconds                         |
 
 Days end at midnight UTC. A question over a limit gets status 429, and does not
 reach OpenAI. Visitors are told apart by IP address, which is stored only as a
@@ -232,15 +232,15 @@ go to OpenAI. None of this is certain to catch everything.
 
 #### Chatbot problems
 
-| Problem | What to do |
-| --- | --- |
-| There is no **Ask AI** button | Set `VITE_API_URL` and build the site again |
-| "The question could not be answered" | Check that the API is running, then read its log. A missing or wrong key is the usual cause |
-| The API's log says "No pages in" and the collection's name | Index the documentation, with the same `QDRANT_COLLECTION` as the API |
-| Answers say the documentation does not cover something it does | Index the documentation again |
-| "The chatbot has reached its limit for today" | Raise `CHAT_DAILY_LIMIT` and deploy again, or wait until midnight UTC |
-| The API answers "This site may not use the chatbot" | Add the website's address to `ALLOWED_ORIGINS` |
-| The API's log says "Rate limits are counted in memory" | Check the Redis address and token |
+| Problem                                                        | What to do                                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| There is no **Ask AI** button                                  | Set `VITE_API_URL` and build the site again                                                 |
+| "The question could not be answered"                           | Check that the API is running, then read its log. A missing or wrong key is the usual cause |
+| The API's log says "No pages in" and the collection's name     | Index the documentation, with the same `QDRANT_COLLECTION` as the API                       |
+| Answers say the documentation does not cover something it does | Index the documentation again                                                               |
+| "The chatbot has reached its limit for today"                  | Raise `CHAT_DAILY_LIMIT` and deploy again, or wait until midnight UTC                       |
+| The API answers "This site may not use the chatbot"            | Add the website's address to `ALLOWED_ORIGINS`                                              |
+| The API's log says "Rate limits are counted in memory"         | Check the Redis address and token                                                           |
 
 ## Changing tools or the database
 

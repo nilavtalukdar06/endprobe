@@ -73,7 +73,6 @@ function readMessages(body: unknown): ModelMessage[] | undefined {
   );
 }
 
-/** Keeps the newest messages that fit, and always the question. */
 function recent(messages: ModelMessage[]): ModelMessage[] {
   let size = 0;
   const first = messages.findLastIndex(({ content }) => {
@@ -107,7 +106,6 @@ function answerStream(pages: Page[]) {
   });
 }
 
-/** Answers without the main model. */
 function reply(text: string): Response {
   return createUIMessageStreamResponse({
     stream: createUIMessageStream({

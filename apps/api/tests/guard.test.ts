@@ -16,10 +16,7 @@ const model = (text: string) =>
   });
 
 const ask = (guard: ReturnType<typeof modelGuard>) =>
-  guard(
-    [{ role: "user", content: "Hello" }],
-    new AbortController().signal,
-  );
+  guard([{ role: "user", content: "Hello" }], new AbortController().signal);
 
 test("allowed questions go on and others get a reply", async () => {
   expect(await ask(modelGuard(model('{"result":"allow"}')))).toBeUndefined();

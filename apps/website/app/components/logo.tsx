@@ -2,8 +2,6 @@ import { Link } from "react-router";
 import { site } from "~/lib/site";
 import { cn } from "~/lib/utils";
 
-// An "E" whose middle bar is a probe, reaching for an endpoint.
-// Blocks on an 8 by 8 grid: x, y, width, height. Also in public/favicon.svg.
 export const markBlocks = [
   [0, 0, 2, 8],
   [2, 0, 6, 2],

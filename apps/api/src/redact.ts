@@ -8,7 +8,6 @@ const SECRETS = [
   /(?<=:\/\/[^\s:/@]+:)[^\s@/]+(?=@)/g,
 ];
 
-/** Hides common kinds of secrets, so that they are not sent to OpenAI. */
 export function redact(text: string): string {
   return SECRETS.reduce((all, secret) => all.replace(secret, "[secret]"), text);
 }

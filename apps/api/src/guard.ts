@@ -1,5 +1,10 @@
 import type { OpenAILanguageModelResponsesOptions } from "@ai-sdk/openai";
-import { generateText, Output, type LanguageModel, type ModelMessage } from "ai";
+import {
+  generateText,
+  Output,
+  type LanguageModel,
+  type ModelMessage,
+} from "ai";
 
 const TIMEOUT = 5000;
 const MAX_MESSAGES = 5;
@@ -8,7 +13,6 @@ const MAX_LENGTH = 2000;
 const VERDICTS = ["allow", "off_topic", "manipulation", "harmful"] as const;
 type Verdict = (typeof VERDICTS)[number];
 
-/** Returns the reply to a question that must not reach the main model. */
 export type Guard = (
   messages: ModelMessage[],
   signal: AbortSignal,
@@ -41,10 +45,6 @@ function transcript(messages: ModelMessage[]): string {
   );
 }
 
-/**
- * Screens questions with a small model. If it fails, the question goes on: the
- * main model has rules of its own, and the rate limits have already applied.
- */
 export function modelGuard(model: LanguageModel): Guard {
   return async (messages, signal) => {
     try {

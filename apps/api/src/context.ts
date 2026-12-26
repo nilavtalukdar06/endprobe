@@ -35,7 +35,6 @@ Staying safe:
 const render = ({ url, content }: Page) =>
   `<page url="${url}">\n${content}\n</page>`;
 
-/** Merges the rankings of all queries and keeps the best pages that fit. */
 export function pickPages(pages: Page[], rankings: string[][]): Page[] {
   const scores = new Map<string, number>();
   for (const ranking of rankings) {
@@ -57,7 +56,6 @@ export function pickPages(pages: Page[], rankings: string[][]): Page[] {
   return picked;
 }
 
-/** The parts that never change come first, so that the model can cache them. */
 export function buildInstructions(pages: Page[], matches: Page[]): string {
   const list = pages.map(({ url, title, description, headings }) => {
     const sections = headings.length ? ` (${headings.join("; ")})` : "";

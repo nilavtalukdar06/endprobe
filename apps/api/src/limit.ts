@@ -8,12 +8,10 @@ const DEFAULT_DAILY_LIMIT = 300;
 const REDIS_TIMEOUT = 2000;
 const MAX_KEYS = 10_000;
 
-/** Adds one to a counter that disappears after some seconds. */
 export type Counter = (key: string, seconds: number) => Promise<number>;
 
 export type Blocked = { error: string; retryAfter: number };
 
-/** Counts a question, and says so if it is over a limit. */
 export type Limiter = (client: string) => Promise<Blocked | undefined>;
 
 export function memoryCounter(now = Date.now): Counter {
@@ -31,7 +29,6 @@ export function memoryCounter(now = Date.now): Counter {
   };
 }
 
-/** Counts in Upstash Redis, which all instances of the API share. */
 export function redisCounter(url: string, token: string): Counter {
   return async (key, seconds) => {
     const response = await fetch(`${url.replace(/\/$/, "")}/multi-exec`, {
@@ -52,7 +49,6 @@ export function redisCounter(url: string, token: string): Counter {
   };
 }
 
-/** Uses the second counter while the first one fails, so limits always apply. */
 export function withFallback(first: Counter, second: Counter): Counter {
   return async (key, seconds) => {
     try {
@@ -74,7 +70,6 @@ export function createLimiter({
   now?: () => number;
 }): Limiter {
   return async (client) => {
-    // The shared limit comes last, so that blocked clients do not use it up.
     const limits = [
       {
         key: `minute:${client}`,
@@ -92,7 +87,8 @@ export function createLimiter({
         key: "day:all",
         seconds: DAY,
         max: dailyLimit,
-        error: "The chatbot has reached its limit for today. Try again tomorrow.",
+        error:
+          "The chatbot has reached its limit for today. Try again tomorrow.",
       },
     ];
     const time = Math.floor(now() / 1000);
@@ -107,7 +103,6 @@ export function createLimiter({
   };
 }
 
-/** An IPv6 user has a whole /64 network, so it counts as one client. */
 function network(ip: string): string {
   if (!ip.includes(":")) return ip;
   const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
@@ -125,10 +120,6 @@ function network(ip: string): string {
     .join(":");
 }
 
-/**
- * Names the client without storing its address. Vercel sets these headers
- * itself. Behind another proxy, make sure that callers cannot set them.
- */
 export function clientId(headers: Headers, secret: string): string {
   const ip =
     headers.get("x-real-ip") ??
@@ -149,7 +140,6 @@ export function readDailyLimit(value: string | undefined): number {
   return limit;
 }
 
-// Vercel's Upstash integration sets the KV_ names, Upstash itself the others.
 const redisUrl =
   process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
 const redisToken =
