@@ -6,7 +6,7 @@ const options = [
   {
     title: "Pull",
     command: "docker",
-    rest: " pull nilavtalukdar1/api_testing_mcp && docker tag nilavtalukdar1/api_testing_mcp api-testing-mcp",
+    rest: " pull nilavtalukdar1/endprobe",
   },
   {
     title: "Claude Code",
