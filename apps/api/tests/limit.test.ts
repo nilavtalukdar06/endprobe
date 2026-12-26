@@ -77,7 +77,14 @@ test("Redis counts and expires in one transaction", async () => {
   const count = redisCounter(`http://localhost:${server.port}/`, "token");
   expect(await count("key", 60)).toBe(7);
   expect(requests).toEqual([
-    ["/multi-exec", "Bearer token", [["INCR", "key"], ["EXPIRE", "key", 60]]],
+    [
+      "/multi-exec",
+      "Bearer token",
+      [
+        ["INCR", "key"],
+        ["EXPIRE", "key", 60],
+      ],
+    ],
   ]);
 });
 

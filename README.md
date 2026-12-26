@@ -87,9 +87,9 @@ and output. The server opens no network port.
 
 One of these:
 
-| Way to run | You need | Good for |
-| --- | --- | --- |
-| Docker image | Docker | Most users. No Rust toolchain needed |
+| Way to run    | You need                                                       | Good for                                               |
+| ------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
+| Docker image  | Docker                                                         | Most users. No Rust toolchain needed                   |
 | Native binary | Git, [Rust](https://rustup.rs) 1.89 or newer, and a C compiler | Contributors, and APIs that only listen on `localhost` |
 
 ## Installation
@@ -216,9 +216,13 @@ needs the image.
     "api-testing": {
       "command": "docker",
       "args": [
-        "run", "-i", "--rm", "--pull=never",
+        "run",
+        "-i",
+        "--rm",
+        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
-        "-v", "api-testing-data:/data",
+        "-v",
+        "api-testing-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }
@@ -232,10 +236,10 @@ Claude Code asks before it calls a tool. To allow tools in advance, add them to
 `permissions.allow` in your settings. Their names depend on how you installed the
 server:
 
-| Installed as | Tool name |
-| --- | --- |
-| Plugin | `mcp__plugin_api-testing_api-testing__list_apis` |
-| MCP server | `mcp__api-testing__list_apis` |
+| Installed as | Tool name                                        |
+| ------------ | ------------------------------------------------ |
+| Plugin       | `mcp__plugin_api-testing_api-testing__list_apis` |
+| MCP server   | `mcp__api-testing__list_apis`                    |
 
 Allow read-only tools first. Tools that run requests can change data in your API.
 
@@ -312,9 +316,13 @@ Any client that starts stdio servers will work. Most use this form:
     "api-testing": {
       "command": "docker",
       "args": [
-        "run", "-i", "--rm", "--pull=never",
+        "run",
+        "-i",
+        "--rm",
+        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
-        "-v", "api-testing-data:/data",
+        "-v",
+        "api-testing-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }
@@ -326,13 +334,13 @@ For a native binary, set `command` to its path and leave `args` out.
 
 The Docker options matter:
 
-| Option | Why |
-| --- | --- |
-| `-i` | Required. The client talks to the server over standard input |
-| `--rm` | Removes the container when the client disconnects |
-| `--pull=never` | Uses only the image on your computer, so it changes only when you update it |
-| `--add-host=host.docker.internal:host-gateway` | Lets the server reach your computer on Linux |
-| `-v api-testing-data:/data` | Keeps your data. Without it, everything is lost on disconnect |
+| Option                                         | Why                                                                         |
+| ---------------------------------------------- | --------------------------------------------------------------------------- |
+| `-i`                                           | Required. The client talks to the server over standard input                |
+| `--rm`                                         | Removes the container when the client disconnects                           |
+| `--pull=never`                                 | Uses only the image on your computer, so it changes only when you update it |
+| `--add-host=host.docker.internal:host-gateway` | Lets the server reach your computer on Linux                                |
+| `-v api-testing-data:/data`                    | Keeps your data. Without it, everything is lost on disconnect               |
 
 ## Quick start
 
@@ -407,25 +415,25 @@ case.
 
 There are 53 tools.
 
-| Area | Tools |
-| --- | --- |
-| APIs and environments | `register_api` `update_api` `unregister_api` `list_apis` `get_api_details` `register_environment` `update_environment` `switch_environment` `delete_environment` |
-| Discovery | `discover_api` `refresh_api_schema` `list_endpoints` `inspect_endpoint` `get_api_schema` |
-| Requests | `execute_request` `execute_batch_requests` `configure_auth` `set_request_variables` `delete_request_variable` `extract_response_variables` `get_execution_details` |
-| Writing tests | `generate_test_cases` `generate_edge_cases` `generate_security_tests` `generate_workflow_tests` `save_test_suite` `add_test_cases` `list_test_suites` `get_test_case` `update_test_case` `delete_test_suite` `get_test_coverage` |
-| Running tests | `run_test_suite` `run_test_case` `run_test_scenario` `rerun_failed_tests` `stop_test_execution` `get_test_results` `list_test_executions` `clear_history` |
-| Validation | `validate_response_schema` `assert_response` `compare_responses` `validate_api_contract` |
-| Analysis | `analyze_failure` `get_failure_details` `create_baseline` `delete_baseline` `detect_regressions` `generate_test_report` |
-| Export | `export_postman_collection` `export_test_results` `get_test_summary` |
+| Area                  | Tools                                                                                                                                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| APIs and environments | `register_api` `update_api` `unregister_api` `list_apis` `get_api_details` `register_environment` `update_environment` `switch_environment` `delete_environment`                                                                 |
+| Discovery             | `discover_api` `refresh_api_schema` `list_endpoints` `inspect_endpoint` `get_api_schema`                                                                                                                                         |
+| Requests              | `execute_request` `execute_batch_requests` `configure_auth` `set_request_variables` `delete_request_variable` `extract_response_variables` `get_execution_details`                                                               |
+| Writing tests         | `generate_test_cases` `generate_edge_cases` `generate_security_tests` `generate_workflow_tests` `save_test_suite` `add_test_cases` `list_test_suites` `get_test_case` `update_test_case` `delete_test_suite` `get_test_coverage` |
+| Running tests         | `run_test_suite` `run_test_case` `run_test_scenario` `rerun_failed_tests` `stop_test_execution` `get_test_results` `list_test_executions` `clear_history`                                                                        |
+| Validation            | `validate_response_schema` `assert_response` `compare_responses` `validate_api_contract`                                                                                                                                         |
+| Analysis              | `analyze_failure` `get_failure_details` `create_baseline` `delete_baseline` `detect_regressions` `generate_test_report`                                                                                                          |
+| Export                | `export_postman_collection` `export_test_results` `get_test_summary`                                                                                                                                                             |
 
 Your MCP client shows each tool's description and parameters.
 
 ## Configuration
 
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `API_TESTING_MCP_DATA_DIR` | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
-| `API_TESTING_MCP_SECRET_KEY` | Fernet key that encrypts stored secrets | Created in `.secret.key` in the data folder |
+| Variable                     | Purpose                                             | Default                                                                                                                                                          |
+| ---------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_TESTING_MCP_DATA_DIR`   | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
+| `API_TESTING_MCP_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
 
 Set variables for a native binary like this:
 
@@ -444,12 +452,12 @@ variable through from your client's environment.
 
 The data folder holds:
 
-| File | Contents |
-| --- | --- |
-| `app.db` | APIs, environments, specs, suites and results |
-| `.secret.key` | The key for stored secrets |
-| `reports/` | Reports and exports |
-| `app.before-<version>.db` | A copy made before a database upgrade |
+| File                      | Contents                                      |
+| ------------------------- | --------------------------------------------- |
+| `app.db`                  | APIs, environments, specs, suites and results |
+| `.secret.key`             | The key for stored secrets                    |
+| `reports/`                | Reports and exports                           |
+| `app.before-<version>.db` | A copy made before a database upgrade         |
 
 The server creates and upgrades the database when it starts, so an upgrade needs
 no extra step. To upgrade only, start the image without `-i`:
@@ -489,16 +497,16 @@ not in a public issue.
 
 ## Troubleshooting
 
-| Problem | What to do |
-| --- | --- |
-| The server fails to connect | Check that Docker is running, then run the `docker run` command yourself with `-i`. It should wait for input without errors |
-| "No such image: nilavtalukdar1/endprobe" | [Download the image](#docker-image). |
-| Requests to `localhost` fail under Docker | Inside a container, `localhost` is the container. Use `host.docker.internal` |
-| `host.docker.internal` fails on Linux | The API must listen on an address other than `127.0.0.1` |
-| Data disappears between sessions | Add `-v api-testing-data:/data` |
-| "Permission denied" with a folder mounted at `/data` on Linux | Add `--user "$(id -u):$(id -g)"` |
-| "This value was stored with a different encryption key" | Restore the original `.secret.key`, or set the credentials and secrets again |
-| Windows cannot run the image | Switch Docker Desktop to Linux containers |
+| Problem                                                       | What to do                                                                                                                  |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| The server fails to connect                                   | Check that Docker is running, then run the `docker run` command yourself with `-i`. It should wait for input without errors |
+| "No such image: nilavtalukdar1/endprobe"                      | [Download the image](#docker-image).                                                                                        |
+| Requests to `localhost` fail under Docker                     | Inside a container, `localhost` is the container. Use `host.docker.internal`                                                |
+| `host.docker.internal` fails on Linux                         | The API must listen on an address other than `127.0.0.1`                                                                    |
+| Data disappears between sessions                              | Add `-v api-testing-data:/data`                                                                                             |
+| "Permission denied" with a folder mounted at `/data` on Linux | Add `--user "$(id -u):$(id -g)"`                                                                                            |
+| "This value was stored with a different encryption key"       | Restore the original `.secret.key`, or set the credentials and secrets again                                                |
+| Windows cannot run the image                                  | Switch Docker Desktop to Linux containers                                                                                   |
 
 The server writes errors to standard error, which most clients keep in their MCP
 logs.

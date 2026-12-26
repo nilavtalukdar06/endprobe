@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 
-// The origins are read when the module loads, so each case is its own process.
 async function statuses(allowed: string) {
   const script = `
     const { default: app } = await import("./src/index.ts");
@@ -16,11 +15,10 @@ async function statuses(allowed: string) {
   return JSON.parse(await new Response(child.stdout).text());
 }
 
-// 400 means that the request got through, and its empty body was refused.
 test("only the listed sites may use the chatbot", async () => {
-  expect(await statuses("https://docs.example/, http://localhost:5173")).toEqual(
-    [400, 403, 403],
-  );
+  expect(
+    await statuses("https://docs.example/, http://localhost:5173"),
+  ).toEqual([400, 403, 403]);
 });
 
 test("without a list, every site may", async () => {

@@ -10,7 +10,7 @@ import remarkFrontmatter from "remark-frontmatter";
 import remarkGfm from "remark-gfm";
 import { visit } from "unist-util-visit";
 import type { VFile } from "vfile";
-import { parseFrontmatter } from "./app/lib/frontmatter";
+import { parseFrontmatter } from "./app/lib/frontmatter.ts";
 
 function remarkPageData() {
   return (tree: MarkdownRoot, file: VFile) => {

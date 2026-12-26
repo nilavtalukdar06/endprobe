@@ -4,7 +4,7 @@ import mdx from "@mdx-js/rollup";
 import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
-import { mdxOptions } from "./mdx.config";
+import { mdxOptions } from "./mdx.config.ts";
 
 const cargo = readFileSync(
   new URL("../server/Cargo.toml", import.meta.url),
@@ -50,5 +50,6 @@ export default defineConfig({
       "use-stick-to-bottom",
     ],
   },
+  build: { chunkSizeWarningLimit: 1100 },
   server: { fs: { allow: ["../.."] } },
 });

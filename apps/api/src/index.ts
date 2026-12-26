@@ -24,8 +24,6 @@ app.use(
   }),
 );
 
-// Browsers always send the page's origin. Scripts can leave it out or fake it,
-// so the rate limits are what protects against those.
 app.use("/chat", async (c, next) => {
   const origin = c.req.header("Origin");
   if (allowedOrigins.length && !(origin && allowedOrigins.includes(origin))) {
