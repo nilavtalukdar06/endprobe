@@ -1,6 +1,7 @@
 {
   "name": "api-testing-mcp",
   "private": true,
+  "license": "MIT",
   "workspaces": [
     "apps/website"
   ],
