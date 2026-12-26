@@ -7,7 +7,7 @@
   "keywords": ["api", "testing", "openapi", "mcp"],
   "mcpServers": "./.mcp.json",
   "interface": {
-    "displayName": "API Testing",
+    "displayName": "Endprobe",
     "shortDescription": "Test backend APIs from their OpenAPI documents",
     "category": "Developer Tools"
   }

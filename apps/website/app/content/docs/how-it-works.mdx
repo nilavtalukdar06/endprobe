@@ -6,7 +6,7 @@ description: The parts of the system and what happens during a session
 Your MCP client starts the server when it needs it, and talks to it over standard input and output. The server sends HTTP requests to your API and keeps everything it learns in one data folder.
 
 ```text title="Architecture"
-Your agent  <── MCP over stdio ──>  api-testing-mcp  <── HTTP ──>  Your API
+Your agent  <── MCP over stdio ──>  Endprobe  <── HTTP ──>  Your API
                                           │
                                      data folder
                           database, encryption key, reports

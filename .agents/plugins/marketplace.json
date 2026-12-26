@@ -1,6 +1,6 @@
 {
   "name": "api-testing-mcp",
-  "interface": { "displayName": "API Testing MCP" },
+  "interface": { "displayName": "Endprobe" },
   "plugins": [
     {
       "name": "api-testing",

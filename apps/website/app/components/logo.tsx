@@ -1,11 +1,19 @@
 import { Link } from "react-router";
+import { site } from "~/lib/site";
 import { cn } from "~/lib/utils";
 
-export const markColumns = [3, 4, 5, 4, 3, 2, 1, 0];
-export const markThickness = 3;
+// An "E" whose middle bar is a probe, reaching for an endpoint.
+// Blocks on an 8 by 8 grid: x, y, width, height. Also in public/favicon.svg.
+export const markBlocks = [
+  [0, 0, 2, 8],
+  [2, 0, 6, 2],
+  [2, 3, 3, 2],
+  [6, 3, 2, 2],
+  [2, 6, 6, 2],
+];
 
-const path = markColumns
-  .map((row, column) => `M${column} ${row}h1v${markThickness}h-1z`)
+const path = markBlocks
+  .map(([x, y, width, height]) => `M${x} ${y}h${width}v${height}h-${width}z`)
   .join("");
 
 export function LogoMark({ className }: { className?: string }) {
@@ -26,12 +34,12 @@ export function Logo({ className }: { className?: string }) {
   return (
     <Link
       to="/"
-      aria-label="API Testing MCP home"
-      className={cn("flex items-center gap-1.75", className)}
+      aria-label={`${site.name} home`}
+      className={cn("flex items-center gap-2", className)}
     >
-      <LogoMark className="size-4.5" />
+      <LogoMark className="size-4" />
       <span className="text-[17px] leading-none font-normal tracking-[-0.02em]">
-        API-TESTING.
+        {site.name}
       </span>
     </Link>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { markColumns, markThickness } from "~/components/logo";
+import { markBlocks } from "~/components/logo";
 import { cn } from "~/lib/utils";
 
 const vertexShader = `
@@ -18,14 +18,14 @@ float box(vec2 p, vec2 middle, vec2 halfSize) {
 }
 float solid(vec3 p) {
   float d = 1e3;
-  ${markColumns
-    .map((row, column) => {
-      const x = (column - 3.5).toFixed(1);
-      const y = (4 - row - markThickness / 2).toFixed(2);
-      return `d = min(d, box(p.xy, vec2(${x}, ${y}), vec2(0.501, ${(markThickness / 2).toFixed(2)})));`;
+  ${markBlocks
+    .map(([x, y, width, height]) => {
+      const middle = `${(x + width / 2 - 4).toFixed(2)}, ${(4 - y - height / 2).toFixed(2)}`;
+      const half = `${(width / 2).toFixed(2)}, ${(height / 2).toFixed(2)}`;
+      return `d = min(d, box(p.xy, vec2(${middle}), vec2(${half})));`;
     })
     .join("\n  ")}
-  vec2 w = vec2(d, abs(p.z) - 1.1);
+  vec2 w = vec2(d, abs(p.z) - 0.6);
   return min(max(w.x, w.y), 0.0) + length(max(w, 0.0));
 }
 float grain(vec2 p) {
@@ -50,10 +50,11 @@ void main() {
     solid(p + e.yxy) - solid(p - e.yxy),
     solid(p + e.yyx) - solid(p - e.yyx)));
   vec3 view = normal * turn;
-  float light = 0.1 + 0.36 * max(view.z, 0.0) * smoothstep(9.0, -7.0, p.x - p.y * 0.4)
-    + 0.12 * max(view.z, 0.0) + 0.1 * max(view.y, 0.0);
+  float front = step(0.5, abs(normal.z));
+  float light = mix(0.06 + 0.12 * max(view.y, 0.0), 0.62, front)
+    * mix(1.0, smoothstep(9.0, -6.0, p.x - p.y * 0.4) + 0.25, front);
   float dot = step(grain(floor(gl_FragCoord.xy)), light);
-  float shade = mix(0.1, 0.42, dot);
+  float shade = mix(0.08, 0.58, dot);
   gl_FragColor = vec4(vec3(mix(1.0 - shade * 0.9, shade, dark)), 1.0);
 }`;
 
@@ -126,7 +127,7 @@ export function HeroMark({ className }: { className?: string }) {
       const seconds = still ? 0 : time / 1000;
       eased.x += (pointer.x - eased.x) * 0.05;
       eased.y += (pointer.y - eased.y) * 0.05;
-      const yaw = 0.5 + Math.sin(seconds * 0.45) * 0.3 + eased.x * 0.35;
+      const yaw = 0.32 + Math.sin(seconds * 0.45) * 0.2 + eased.x * 0.25;
       const pitch = 0.2 + Math.sin(seconds * 0.33) * 0.1 + eased.y * 0.2;
       gl!.uniformMatrix3fv(turn, false, rotation(-yaw, -pitch, -0.12));
       gl!.uniform1f(
