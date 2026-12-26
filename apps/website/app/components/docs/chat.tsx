@@ -29,7 +29,7 @@ import {
 } from "~/components/ai-elements/sources";
 import { Suggestion } from "~/components/ai-elements/suggestion";
 import { Button } from "~/components/ui/button";
-import { chatApi } from "~/lib/chat";
+import { chatApi, chatError } from "~/lib/chat";
 
 const suggestions = [
   "What can it do?",
@@ -163,9 +163,7 @@ export default function Chat({ onNavigate }: { onNavigate: () => void }) {
           {status === "submitted" && <Shimmer>Searching the docs…</Shimmer>}
           {error && (
             <div role="alert" className="flex items-center gap-3 text-sm">
-              <p className="text-destructive">
-                The question could not be answered.
-              </p>
+              <p className="text-destructive">{chatError(error)}</p>
               <Button
                 size="sm"
                 variant="outline"

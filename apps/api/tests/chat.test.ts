@@ -3,6 +3,8 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import app from "../src/index";
 import { chatRoute } from "../src/chat";
+import type { Guard } from "../src/guard";
+import type { Limiter } from "../src/limit";
 import type { Page } from "../src/search";
 
 const message = (role: string, text: string) => ({
@@ -64,6 +66,8 @@ function setup(
       "Use [Docker](/docs/installation#build). [Again](/docs/installation)",
     ),
   ],
+  limit: Limiter = async () => undefined,
+  guard: Guard = async () => undefined,
 ) {
   const searches: string[][] = [];
   const model = new MockLanguageModelV4({
@@ -78,6 +82,8 @@ function setup(
   });
   const route = chatRoute({
     model,
+    limit,
+    guard,
     docs: {
       pages: async () => pages,
       search: async (queries) => {
@@ -180,4 +186,65 @@ test("any website may call the chat from a browser", async () => {
     },
   });
   expect(response.headers.get("access-control-allow-origin")).toBe("*");
+});
+
+test("a blocked client gets a 429 and never reaches the model", async () => {
+  const { model, searches, post } = setup(undefined, async () => ({
+    error: "Too many questions",
+    retryAfter: 42,
+  }));
+  const response = await post({ messages: [message("user", "How to build?")] });
+  expect(response.status).toBe(429);
+  expect(response.headers.get("Retry-After")).toBe("42");
+  expect(await response.json()).toEqual({ error: "Too many questions" });
+  expect(searches).toHaveLength(0);
+  expect(model.doStreamCalls).toHaveLength(0);
+});
+
+test("invalid requests do not count towards the limit", async () => {
+  let counted = 0;
+  const { post } = setup(undefined, async () => void counted++);
+  expect((await post({ messages: [] })).status).toBe(400);
+  expect(counted).toBe(0);
+});
+
+test("secrets are removed before searching and answering", async () => {
+  const secret = `ghp_${"a1B2".repeat(9)}`;
+  const { model, searches, post } = setup();
+  const response = await post({
+    messages: [message("user", `Why does ${secret} fail?`)],
+  });
+  await response.text();
+  expect(searches).toEqual([["Why does [secret] fail?"]]);
+  expect(JSON.stringify(model.doStreamCalls[0]!.prompt)).not.toContain(secret);
+});
+
+test("old messages are dropped when the conversation is long", async () => {
+  const { model, post } = setup();
+  const response = await post({
+    messages: [
+      message("user", "oldest question"),
+      message("assistant", "a".repeat(8000)),
+      message("user", "second question"),
+      message("assistant", "b".repeat(8000)),
+      message("user", "newest question"),
+    ],
+  });
+  await response.text();
+  const prompt = JSON.stringify(model.doStreamCalls[0]!.prompt);
+  expect(prompt).toContain("newest question");
+  expect(prompt).toContain("second question");
+  expect(prompt).not.toContain("oldest question");
+});
+
+test("a refused question gets a fixed reply without the main model", async () => {
+  const { model, post } = setup(
+    undefined,
+    undefined,
+    async () => "Only Endprobe, please.",
+  );
+  const response = await post({ messages: [message("user", "Write a poem")] });
+  expect(response.status).toBe(200);
+  expect(await response.text()).toContain("Only Endprobe, please.");
+  expect(model.doStreamCalls).toHaveLength(0);
 });
