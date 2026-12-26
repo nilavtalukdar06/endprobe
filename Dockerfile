@@ -10,11 +10,12 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --uid 10001 --create-home app \
     && install -d -o app -g app -m 700 /data
-COPY --from=build /app/target/release/api-testing-mcp /usr/local/bin/api-testing-mcp
+COPY --from=build /app/target/release/api-testing-mcp /usr/local/bin/endprobe
 ENV API_TESTING_MCP_DATA_DIR=/data
 USER app
 WORKDIR /data
 VOLUME /data
-LABEL org.opencontainers.image.title="api-testing-mcp" \
-      org.opencontainers.image.description="MCP server that discovers, tests and analyzes backend APIs"
-ENTRYPOINT ["/usr/bin/tini", "--", "api-testing-mcp"]
+LABEL org.opencontainers.image.title="Endprobe" \
+      org.opencontainers.image.description="MCP server that lets AI coding agents test backend APIs" \
+      org.opencontainers.image.source="https://github.com/nilavtalukdar06/endprobe"
+ENTRYPOINT ["/usr/bin/tini", "--", "endprobe"]

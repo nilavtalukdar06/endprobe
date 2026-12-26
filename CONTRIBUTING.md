@@ -4,7 +4,7 @@ Thank you for helping. Bug reports, ideas, documentation fixes and code are all
 welcome.
 
 - **Bugs and ideas:** search the
-  [issues](https://github.com/nilavtalukdar06/api-testing-mcp/issues) first, then
+  [issues](https://github.com/nilavtalukdar06/endprobe/issues) first, then
   open a new one. For a bug, say how to reproduce it, how you run the server and
   which MCP client you use. Leave out tokens and other secrets.
 - **Security problems:** report them privately through the repository's Security
@@ -222,12 +222,12 @@ list it in `MIGRATIONS` in `src/db.rs`, and update `src/models.rs` and
 
 1. Set the new version in `apps/server/Cargo.toml` and in both `plugin.json`
    files under `plugins/api-testing/`.
-2. Run the server and website checks above, and `docker build -t api-testing-mcp .`
+2. Run the server and website checks above, and `docker build -t nilavtalukdar1/endprobe .`
 3. Commit, tag and push.
 4. Publish the image to Docker Hub, for both processor types:
 
    ```sh
    docker buildx build --platform linux/amd64,linux/arm64 \
-     -t nilavtalukdar1/api_testing_mcp:<version> \
-     -t nilavtalukdar1/api_testing_mcp:latest --push .
+     -t nilavtalukdar1/endprobe:<version> \
+     -t nilavtalukdar1/endprobe:latest --push .
    ```

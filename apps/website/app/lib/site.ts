@@ -1,6 +1,6 @@
 declare const __SERVER_VERSION__: string;
 
-const repo = "https://github.com/nilavtalukdar06/api-testing-mcp";
+const repo = "https://github.com/nilavtalukdar06/endprobe";
 
 export const site = {
   name: "Endprobe",
@@ -14,4 +14,4 @@ export const site = {
 };
 
 export const dockerRun =
-  "docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data api-testing-mcp";
+  "docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe";

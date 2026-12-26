@@ -38,7 +38,7 @@ claude plugin marketplace remove api-testing-mcp
 <Variant of="docker">
 
 ```sh
-claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data api-testing-mcp
+claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
 ```
 
 </Variant>
@@ -72,7 +72,7 @@ To offer the server to everyone who works on a repository, commit a `.mcp.json` 
         "--add-host=host.docker.internal:host-gateway",
         "-v",
         "api-testing-data:/data",
-        "api-testing-mcp"
+        "nilavtalukdar1/endprobe"
       ]
     }
   }

@@ -5,8 +5,8 @@
 **Let your coding agent test your backend API.**
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Docker image](https://img.shields.io/docker/v/nilavtalukdar1/api_testing_mcp/latest?label=docker)](https://hub.docker.com/r/nilavtalukdar1/api_testing_mcp)
-[![Docker pulls](https://img.shields.io/docker/pulls/nilavtalukdar1/api_testing_mcp)](https://hub.docker.com/r/nilavtalukdar1/api_testing_mcp)
+[![Docker image](https://img.shields.io/docker/v/nilavtalukdar1/endprobe/latest?label=docker)](https://hub.docker.com/r/nilavtalukdar1/endprobe)
+[![Docker pulls](https://img.shields.io/docker/pulls/nilavtalukdar1/endprobe)](https://hub.docker.com/r/nilavtalukdar1/endprobe)
 [![Rust 1.89+](https://img.shields.io/badge/rust-1.89%2B-orange)](https://rustup.rs)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
@@ -17,8 +17,7 @@ cases, runs them, explains the failures and compares runs to find regressions.
 It is a free, open source, single Rust program with an embedded SQLite database. It works with
 Claude Code, Codex and any other MCP client that can start a local server.
 
-Commands, the Docker image and the plugin use the technical name `api-testing`
-or `api-testing-mcp`.
+In MCP clients, the server and plugin are listed as `api-testing`.
 
 > [!WARNING]
 > Tests send real requests, including `POST`, `PUT` and `DELETE`. Point it at a
@@ -29,9 +28,8 @@ or `api-testing-mcp`.
 With Docker and Claude Code:
 
 ```sh
-docker pull nilavtalukdar1/api_testing_mcp:latest
-docker tag nilavtalukdar1/api_testing_mcp:latest api-testing-mcp
-claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data api-testing-mcp
+docker pull nilavtalukdar1/endprobe:latest
+claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
 ```
 
 Then ask your agent:
@@ -97,33 +95,31 @@ One of these:
 ## Installation
 
 The Docker image is on
-[Docker Hub](https://hub.docker.com/r/nilavtalukdar1/api_testing_mcp),
+[Docker Hub](https://hub.docker.com/r/nilavtalukdar1/endprobe),
 for amd64 and arm64.
 
 To build the server yourself or to install a plugin, you also need the code:
 
 ```sh
-git clone https://github.com/nilavtalukdar06/api-testing-mcp.git
-cd api-testing-mcp
+git clone https://github.com/nilavtalukdar06/endprobe.git
+cd endprobe
 ```
 
 Then get **one** of the following.
 
 ### Docker image
 
-Download the published image and give it the short name that the commands and
-plugins here use:
+Download the published image:
 
 ```sh
-docker pull nilavtalukdar1/api_testing_mcp:latest
-docker tag nilavtalukdar1/api_testing_mcp:latest api-testing-mcp
+docker pull nilavtalukdar1/endprobe:latest
 ```
 
 To build it yourself instead, for example to include your own changes, run this
 in the cloned folder. It takes a few minutes the first time:
 
 ```sh
-docker build -t api-testing-mcp .
+docker build -t nilavtalukdar1/endprobe .
 ```
 
 ### Native binary
@@ -142,15 +138,14 @@ The native build is tested on macOS and Linux, not on Windows.
 If you downloaded the image:
 
 ```sh
-docker pull nilavtalukdar1/api_testing_mcp:latest
-docker tag nilavtalukdar1/api_testing_mcp:latest api-testing-mcp
+docker pull nilavtalukdar1/endprobe:latest
 ```
 
 If you built it, run this in the cloned folder:
 
 ```sh
 git pull
-docker build -t api-testing-mcp .
+docker build -t nilavtalukdar1/endprobe .
 ```
 
 For a native binary, run `cargo build --release` in place of the second command.
@@ -196,7 +191,7 @@ claude plugin marketplace remove api-testing-mcp
 With Docker:
 
 ```sh
-claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data api-testing-mcp
+claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
 ```
 
 With a native binary:
@@ -224,7 +219,7 @@ needs the image.
         "run", "-i", "--rm", "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v", "api-testing-data:/data",
-        "api-testing-mcp"
+        "nilavtalukdar1/endprobe"
       ]
     }
   }
@@ -274,7 +269,7 @@ codex plugin marketplace remove api-testing-mcp
 With Docker:
 
 ```sh
-codex mcp add api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data api-testing-mcp
+codex mcp add api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
 ```
 
 With a native binary:
@@ -293,7 +288,7 @@ args = [
   "run", "-i", "--rm", "--pull=never",
   "--add-host=host.docker.internal:host-gateway",
   "-v", "api-testing-data:/data",
-  "api-testing-mcp",
+  "nilavtalukdar1/endprobe",
 ]
 startup_timeout_sec = 60
 tool_timeout_sec = 330
@@ -320,7 +315,7 @@ Any client that starts stdio servers will work. Most use this form:
         "run", "-i", "--rm", "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v", "api-testing-data:/data",
-        "api-testing-mcp"
+        "nilavtalukdar1/endprobe"
       ]
     }
   }
@@ -460,13 +455,13 @@ The server creates and upgrades the database when it starts, so an upgrade needs
 no extra step. To upgrade only, start the image without `-i`:
 
 ```sh
-docker run --rm -v api-testing-data:/data api-testing-mcp
+docker run --rm -v api-testing-data:/data nilavtalukdar1/endprobe
 ```
 
 To copy the data out of the Docker volume, for a backup or to read a report:
 
 ```sh
-docker create --name api-testing-backup -v api-testing-data:/data api-testing-mcp
+docker create --name api-testing-backup -v api-testing-data:/data nilavtalukdar1/endprobe
 docker cp api-testing-backup:/data ./api-testing-backup
 docker rm api-testing-backup
 ```
@@ -497,7 +492,7 @@ not in a public issue.
 | Problem | What to do |
 | --- | --- |
 | The server fails to connect | Check that Docker is running, then run the `docker run` command yourself with `-i`. It should wait for input without errors |
-| "No such image: api-testing-mcp" | [Download the image](#docker-image). After downloading, run the `docker tag` command too |
+| "No such image: nilavtalukdar1/endprobe" | [Download the image](#docker-image). |
 | Requests to `localhost` fail under Docker | Inside a container, `localhost` is the container. Use `host.docker.internal` |
 | `host.docker.internal` fails on Linux | The API must listen on an address other than `127.0.0.1` |
 | Data disappears between sessions | Add `-v api-testing-data:/data` |
@@ -522,7 +517,7 @@ Contributions of all kinds are welcome: bug reports, ideas, documentation and
 code. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up the project, run
 the tests and send a pull request.
 
-- Found a bug or have an idea? [Open an issue](https://github.com/nilavtalukdar06/api-testing-mcp/issues).
+- Found a bug or have an idea? [Open an issue](https://github.com/nilavtalukdar06/endprobe/issues).
 - Planning a large change? Please open an issue first.
 - Found a vulnerability? See [Security](#security).
 

@@ -10,24 +10,23 @@ description: Common problems and how to solve them
 Check that Docker is running. Then run the command yourself. It should wait for input without errors:
 
 ```sh
-docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data api-testing-mcp
+docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
 ```
 
 The server writes errors to standard error, which most clients keep in their MCP logs.
 
-### No such image: api-testing-mcp
+### No such image: nilavtalukdar1/endprobe
 
-Download it and give it the short name:
+Download it:
 
 ```sh
-docker pull nilavtalukdar1/api_testing_mcp:latest
-docker tag nilavtalukdar1/api_testing_mcp:latest api-testing-mcp
+docker pull nilavtalukdar1/endprobe:latest
 ```
 
 To build it yourself instead, run this in the cloned folder:
 
 ```sh
-docker build -t api-testing-mcp .
+docker build -t nilavtalukdar1/endprobe .
 ```
 
 ### Windows cannot run the image
@@ -60,4 +59,4 @@ Restore the original `.secret.key`, or set the credentials and secrets again.
 
 ## Still stuck
 
-Search the [issues](https://github.com/nilavtalukdar06/api-testing-mcp/issues) or open a new one. Leave out tokens and other secrets.
+Search the [issues](https://github.com/nilavtalukdar06/endprobe/issues) or open a new one. Leave out tokens and other secrets.

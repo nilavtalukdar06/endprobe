@@ -32,7 +32,7 @@ codex mcp add api-testing --env API_TESTING_MCP_DATA_DIR="$HOME/.api-testing-mcp
 Add `-e API_TESTING_MCP_SECRET_KEY` before the image name to pass the variable through from your client's environment:
 
 ```sh
-docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data -e API_TESTING_MCP_SECRET_KEY api-testing-mcp
+docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data -e API_TESTING_MCP_SECRET_KEY nilavtalukdar1/endprobe
 ```
 
 The data folder inside the container is always `/data`. To choose where it is kept, change the left side of `-v api-testing-data:/data`.

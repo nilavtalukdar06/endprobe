@@ -3,7 +3,7 @@ title: Installation
 description: Get the Docker image, or build a native binary
 ---
 
-The Docker image is on [Docker Hub](https://hub.docker.com/r/nilavtalukdar1/api_testing_mcp), for amd64 and arm64.
+The Docker image is on [Docker Hub](https://hub.docker.com/r/nilavtalukdar1/endprobe), for amd64 and arm64.
 
 ## Requirements
 
@@ -19,8 +19,8 @@ You need one of these:
 You need the code only to build the server yourself or to install a plugin:
 
 ```sh
-git clone https://github.com/nilavtalukdar06/api-testing-mcp.git
-cd api-testing-mcp
+git clone https://github.com/nilavtalukdar06/endprobe.git
+cd endprobe
 ```
 
 ## Get the server
@@ -28,17 +28,16 @@ cd api-testing-mcp
 <Variants>
 <Variant of="docker">
 
-Download the published image and give it the short name that the commands and plugins here use:
+Download the published image:
 
 ```sh
-docker pull nilavtalukdar1/api_testing_mcp:latest
-docker tag nilavtalukdar1/api_testing_mcp:latest api-testing-mcp
+docker pull nilavtalukdar1/endprobe:latest
 ```
 
 To build it yourself instead, for example to include your own changes, run this in the cloned folder. It takes a few minutes the first time:
 
 ```sh
-docker build -t api-testing-mcp .
+docker build -t nilavtalukdar1/endprobe .
 ```
 
 </Variant>
@@ -58,7 +57,7 @@ The native build is tested on macOS and Linux, not on Windows.
 If you do not need the plugins, Docker can also build straight from GitHub, without a clone:
 
 ```sh
-docker build -t api-testing-mcp https://github.com/nilavtalukdar06/api-testing-mcp.git
+docker build -t nilavtalukdar1/endprobe https://github.com/nilavtalukdar06/endprobe.git
 ```
 
 ## Connect your client
@@ -81,15 +80,14 @@ Update the server, then restart your MCP client. If you use a plugin, run `git p
 If you downloaded the image:
 
 ```sh
-docker pull nilavtalukdar1/api_testing_mcp:latest
-docker tag nilavtalukdar1/api_testing_mcp:latest api-testing-mcp
+docker pull nilavtalukdar1/endprobe:latest
 ```
 
 If you built it, run these in the cloned folder:
 
 ```sh
 git pull
-docker build -t api-testing-mcp .
+docker build -t nilavtalukdar1/endprobe .
 ```
 
 </Variant>
