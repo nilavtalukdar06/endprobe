@@ -76,7 +76,7 @@ export function SplitLayout({
           className="absolute top-[22%] right-0 h-[60%] w-3/5 dashes"
         />
         <Logo className="absolute top-3.25 left-4 hidden lg:flex" />
-        <HeroMark className="absolute top-[calc(50%-116px)] left-1/2 -translate-1/2" />
+        <HeroMark className="absolute top-[calc(50%-176px)] left-1/2 size-50 -translate-1/2 lg:top-[calc(50%-112px-16dvh)] lg:size-[min(22rem,38dvh)]" />
         <div className="relative w-full px-4 lg:px-7">{hero}</div>
         <PanelFooter />
       </aside>

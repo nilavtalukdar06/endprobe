@@ -79,7 +79,7 @@ export function HowItWorks() {
           <Wire label="stdio" />
           <Node
             icon={<LogoMark className="size-4.5" />}
-            title="api-testing-mcp"
+            title="Endprobe"
             text="53 tools"
             className="border-foreground/30"
           />

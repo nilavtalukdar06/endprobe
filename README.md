@@ -1,4 +1,6 @@
-# api-testing-mcp
+<img src="apps/website/public/favicon.svg" alt="Endprobe logo" width="72">
+
+# Endprobe
 
 An [MCP](https://modelcontextprotocol.io) server that lets AI coding agents test
 backend APIs. It reads an API's OpenAPI or Swagger document, generates test
@@ -6,6 +8,9 @@ cases, runs them, explains the failures and compares runs to find regressions.
 
 It is a single Rust program with an embedded SQLite database. It works with
 Claude Code, Codex and any other MCP client that can start a local server.
+
+Commands, the Docker image and the plugin use the technical name `api-testing`
+or `api-testing-mcp`.
 
 > [!WARNING]
 > Tests send real requests, including `POST`, `PUT` and `DELETE`. Point it at a
@@ -47,7 +52,7 @@ Claude Code, Codex and any other MCP client that can start a local server.
 
 ```mermaid
 flowchart LR
-    Agent["Claude Code, Codex<br>or another MCP client"] <-->|MCP over stdio| Server[api-testing-mcp]
+    Agent["Claude Code, Codex<br>or another MCP client"] <-->|MCP over stdio| Server[Endprobe]
     Server <-->|HTTP| API[Your API]
     Server <--> Data[(SQLite database,<br>encryption key, reports)]
 ```
