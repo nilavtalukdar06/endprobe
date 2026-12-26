@@ -175,20 +175,18 @@ When you deploy, set these variables:
 | --- | --- | --- |
 | API | `OPENAI_API_KEY` | Your key |
 | API | `QDRANT_URL`, `QDRANT_API_KEY`, `QDRANT_COLLECTION` | The same as for indexing. The server must be reachable from the internet |
+| API | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Where questions are counted. Vercel's Upstash integration sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`, which work too |
+| API | `ALLOWED_ORIGINS` | The address of the website, such as `https://docs.example.com`. Separate several with commas. If it is empty, every site may use the chatbot |
+| API | `CHAT_DAILY_LIMIT` | Optional. Questions a day from everyone together. The default is 300, and `0` turns the chatbot off |
 | Website, when it is built | `VITE_API_URL` | The address of the API, without a slash at the end |
 
 Without `VITE_API_URL`, the built site has no **Ask AI** button.
 
-Any website or script can call `/chat`, and each question costs you money: usually
-6,000 to 8,000 input tokens, and more when the model opens other pages. Before you
-publish it, add a rate limit for `/chat` in Vercel's firewall and a spending limit
-in the OpenAI console.
-
-The model, `gpt-6.1-terra`, is set in `apps/api/src/index.ts`, its instructions
+The model, `gpt-6-luna`, is set in `apps/api/src/index.ts`, its instructions
 and the choice of pages in `apps/api/src/context.ts`, and the request limits in
 `apps/api/src/chat.ts`. A question can have up to 2,000 characters, and the model
-sees the last 9 messages. The chatbot only knows the indexed pages, so index them
-again after changing them. The API keeps them in memory for five minutes. Index
+sees the last 9 messages, or fewer if they are long. The chatbot only knows the
+indexed pages, so index them again after changing them. The API keeps them in memory for five minutes. Index
 the documentation before you deploy a new version of the API. For the parameters
 of a tool, it links to the tool reference.
 
@@ -198,12 +196,51 @@ The introduction is part of every question. If you rename that page, change
 Questions go to OpenAI, with the recent messages, to find the pages and write the
 answer. The API does not save conversations, and asks OpenAI not to store them.
 
+#### Limits and costs
+
+Each question costs you money: usually 6,000 to 8,000 input tokens, and more
+when the model opens other pages. The API limits how many it answers:
+
+| Limit | Value |
+| --- | --- |
+| Per visitor | 10 questions a minute and 50 a day |
+| Everyone together | `CHAT_DAILY_LIMIT` a day |
+| Time for one answer | 90 seconds |
+
+Days end at midnight UTC. A question over a limit gets status 429, and does not
+reach OpenAI. Visitors are told apart by IP address, which is stored only as a
+keyed hash, until a day after their last question.
+
+Set up Redis before you publish the chatbot. Without it, or while it fails, each
+instance of the API counts on its own, in memory. Vercel can run many instances
+and restarts them often, so the real limits are then higher.
+
+`ALLOWED_ORIGINS` stops other websites from using your chatbot, but a script can
+fake its origin. Only the limits, and a spending limit in the OpenAI console,
+protect you from scripts. Someone with many addresses can use up the daily limit
+for everyone, but not spend more than it allows.
+
+The same model screens each question first, in a separate call, in
+`apps/api/src/guard.ts`. Questions that are off topic, try to change the
+chatbot's rules or ask for help with an attack get a fixed reply, and never
+reach the call that answers. If the check fails or takes more than 5 seconds,
+the question goes on, and the answering call's own instructions still apply.
+These questions count towards the limits too.
+
+Common kinds of tokens, keys and passwords are removed from messages before they
+go to OpenAI. None of this is certain to catch everything.
+
+#### Chatbot problems
+
 | Problem | What to do |
 | --- | --- |
 | There is no **Ask AI** button | Set `VITE_API_URL` and build the site again |
 | "The question could not be answered" | Check that the API is running, then read its log. A missing or wrong key is the usual cause |
 | The API's log says "No pages in" and the collection's name | Index the documentation, with the same `QDRANT_COLLECTION` as the API |
 | Answers say the documentation does not cover something it does | Index the documentation again |
+| "The chatbot has reached its limit for today" | Raise `CHAT_DAILY_LIMIT` and deploy again, or wait until midnight UTC |
+| The API answers "This site may not use the chatbot" | Add the website's address to `ALLOWED_ORIGINS` |
+| The API's log says "Rate limits are counted in memory" | Check the Redis address and token |
 
 ## Changing tools or the database
 

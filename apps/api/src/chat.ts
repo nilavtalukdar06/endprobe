@@ -1,5 +1,6 @@
 import type { OpenAILanguageModelResponsesOptions } from "@ai-sdk/openai";
 import {
+  createUIMessageStream,
   createUIMessageStreamResponse,
   isStepCount,
   streamText,
@@ -18,11 +19,16 @@ import {
   openPages,
   pickPages,
 } from "./context.js";
+import type { Guard } from "./guard.js";
+import { clientId, clientSecret, type Limiter } from "./limit.js";
+import { redact } from "./redact.js";
 import type { Docs, Page } from "./search.js";
 
 const MAX_QUESTION_LENGTH = 2000;
 const MAX_ANSWER_LENGTH = 8000;
 const MAX_HISTORY = 9;
+const MAX_HISTORY_LENGTH = 16_000;
+const TIMEOUT = 90_000;
 const MAX_STEPS = 3;
 
 const chatRequest = z.object({
@@ -59,10 +65,22 @@ function readMessages(body: unknown): ModelMessage[] | undefined {
       role === "user" && content.length > MAX_QUESTION_LENGTH,
   );
   if (tooLong) return undefined;
-  return messages.map(({ role, content }) => ({
-    role,
-    content: content.slice(0, MAX_ANSWER_LENGTH),
-  }));
+  return recent(
+    messages.map(({ role, content }) => ({
+      role,
+      content: redact(content).slice(0, MAX_ANSWER_LENGTH),
+    })),
+  );
+}
+
+/** Keeps the newest messages that fit, and always the question. */
+function recent(messages: ModelMessage[]): ModelMessage[] {
+  let size = 0;
+  const first = messages.findLastIndex(({ content }) => {
+    size += content.length;
+    return size > MAX_HISTORY_LENGTH;
+  });
+  return messages.slice(first + 1);
 }
 
 function searchQueries(messages: ModelMessage[]): string[] {
@@ -89,12 +107,29 @@ function answerStream(pages: Page[]) {
   });
 }
 
+/** Answers without the main model. */
+function reply(text: string): Response {
+  return createUIMessageStreamResponse({
+    stream: createUIMessageStream({
+      execute: ({ writer }) => {
+        writer.write({ type: "text-start", id: "reply" });
+        writer.write({ type: "text-delta", id: "reply", delta: text });
+        writer.write({ type: "text-end", id: "reply" });
+      },
+    }),
+  });
+}
+
 export function chatRoute({
   model,
   docs,
+  limit,
+  guard,
 }: {
   model: LanguageModel;
   docs: Docs;
+  limit: Limiter;
+  guard: Guard;
 }) {
   const route = new Hono();
 
@@ -102,11 +137,23 @@ export function chatRoute({
     const messages = readMessages(await c.req.json().catch(() => undefined));
     if (!messages) return c.json({ error: "Invalid messages" }, 400);
 
-    const abortSignal = c.req.raw.signal;
-    const [pages, matches] = await Promise.all([
+    const blocked = await limit(clientId(c.req.raw.headers, clientSecret));
+    if (blocked) {
+      c.header("Retry-After", String(blocked.retryAfter));
+      return c.json({ error: blocked.error }, 429);
+    }
+
+    const abortSignal = AbortSignal.any([
+      c.req.raw.signal,
+      AbortSignal.timeout(TIMEOUT),
+    ]);
+    const [refusal, pages, matches] = await Promise.all([
+      guard(messages, abortSignal),
       docs.pages(),
       docs.search(searchQueries(messages), abortSignal),
     ]);
+
+    if (refusal) return reply(refusal);
 
     const given = pickPages(pages, matches);
     const result = streamText({
