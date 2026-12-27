@@ -9,6 +9,7 @@ pub mod execution;
 pub mod export;
 pub mod files;
 pub mod generation;
+pub mod graphql;
 pub mod history;
 pub mod http;
 pub mod openapi;

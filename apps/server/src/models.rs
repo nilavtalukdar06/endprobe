@@ -273,6 +273,12 @@ table!(ApiSpec in "api_specs" {
     content_hash: String,
 });
 
+table!(GraphqlSchema in "graphql_schemas" {
+    path: String,
+    schema_document: Value as Json,
+    content_hash: String,
+});
+
 table!(Endpoint in "endpoints" {
     id: Id,
     api_spec_id: Id,

@@ -2,6 +2,7 @@ mod analysis;
 mod discovery;
 mod export;
 mod generation;
+mod graphql;
 mod lifecycle;
 mod management;
 mod migrations;

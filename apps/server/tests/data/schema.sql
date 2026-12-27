@@ -338,3 +338,15 @@ CREATE INDEX ix_test_steps_endpoint_id ON test_steps (endpoint_id);
 CREATE INDEX ix_test_steps_test_case_id ON test_steps (test_case_id, step_order);
 
 CREATE INDEX ix_test_suites_api_id ON test_suites (api_id);
+
+CREATE TABLE graphql_schemas (
+    id CHAR(32) NOT NULL,
+    api_id CHAR(32) NOT NULL,
+    path TEXT NOT NULL,
+    schema_document JSON NOT NULL,
+    content_hash VARCHAR NOT NULL,
+    discovered_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL,
+    PRIMARY KEY (id),
+    FOREIGN KEY(api_id) REFERENCES apis (id) ON DELETE CASCADE,
+    UNIQUE (api_id, path)
+);
