@@ -1,13 +1,14 @@
 ---
 title: Configuration
-description: Three environment variables, all optional
+description: Environment variables, all optional
 ---
 
-| Variable              | Purpose                                             | Default                                                                                                                                                          |
-| --------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ENDPROBE_DATA_DIR`   | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
-| `ENDPROBE_FILES_DIR`  | Folder that spec files and uploads may be read from | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
-| `ENDPROBE_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
+| Variable              | Purpose                                                                          | Default                                                                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENDPROBE_DATA_DIR`   | Folder for the database, encryption key and reports                              | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
+| `ENDPROBE_FILES_DIR`  | Folder that spec files and uploads may be read from                              | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
+| `ENDPROBE_SECRET_KEY` | Fernet key that encrypts stored secrets                                          | Created in `.secret.key` in the data folder                                                                                                                      |
+| `ENDPROBE_PROMPTS`    | Set to `off` to hide the server's [prompts](/docs/integrations/commands#prompts) | On                                                                                                                                                               |
 
 ## With a native binary
 
@@ -65,4 +66,4 @@ codex mcp add endprobe -- docker run -i --rm --add-host=host.docker.internal:hos
 
 `:ro` makes the folder read-only for the server. The command keeps the folder you ran it in, so it is right for one project only. For Claude Code, leave out `--scope user` and run it once in each project. Codex saves its servers for all projects, so run it again after moving to another one.
 
-The plugins do not mount a folder. Without a mount, the agent can still pass a document's text as `spec_document`.
+The Claude Code plugin and the Gemini CLI extension mount the current project for you. The Codex plugin cannot. Without a mount, the agent can still pass a document's text as `spec_document`.

@@ -1,0 +1,36 @@
+---
+title: Choose an Integration
+description: What each client gets, and how to pick an install method
+---
+
+Endprobe works with any client that can start a local MCP server. Some clients have a package that also adds commands, so you do not have to know the tools.
+
+## By client
+
+| Client                                                                                                          | Install with  | Commands              | Reads project files                                     |
+| --------------------------------------------------------------------------------------------------------------- | ------------- | --------------------- | ------------------------------------------------------- |
+| [Claude Code](/docs/integrations/claude-code)                                                                   | Plugin        | `/endprobe:test`      | Yes                                                     |
+| [Claude Desktop](/docs/integrations/claude-desktop)                                                             | Extension     | Prompts menu          | The folder you choose                                   |
+| [Codex](/docs/integrations/codex)                                                                               | Plugin        | Skills                | After [a setting](/docs/operations/configuration#files) |
+| [Cursor](/docs/integrations/cursor)                                                                             | Install link  | Prompts               | After [a setting](/docs/operations/configuration#files) |
+| [VS Code](/docs/integrations/vs-code)                                                                           | Install link  | Prompts               | After [a setting](/docs/operations/configuration#files) |
+| [Gemini CLI](/docs/integrations/gemini-cli)                                                                     | Extension     | `/endprobe:test`      | Yes                                                     |
+| [OpenCode](/docs/integrations/opencode)                                                                         | Settings file | `/endprobe:test`      | After [a setting](/docs/operations/configuration#files) |
+| [Zed](/docs/integrations/zed), [Cline](/docs/integrations/cline) and [others](/docs/integrations/other-clients) | Settings file | Depends on the client | After [a setting](/docs/operations/configuration#files) |
+
+[Commands & Skills](/docs/integrations/commands) explains what the commands do.
+
+## Docker or the native program
+
+|                               | Docker                             | Native program                      |
+| ----------------------------- | ---------------------------------- | ----------------------------------- |
+| Needs                         | Docker, running                    | Nothing else                        |
+| Address of a local API        | `http://host.docker.internal:8000` | `http://localhost:8000`             |
+| Files it can read             | Only folders you mount             | The folder your client starts it in |
+| Kept apart from your computer | Yes                                | No                                  |
+
+Choose Docker if you already use it, or want the server to see as little of your computer as possible. Otherwise the native program is simpler. The plugins and install buttons use Docker. The Claude Desktop extension holds the native program.
+
+## Use several clients
+
+Clients that use the same data folder share their APIs, suites and results, so you can write tests in one and run them from another. All Docker installs share the `endprobe-data` volume. The native program keeps its own data.

@@ -7,14 +7,19 @@ Use **one** of the two methods below.
 
 ## As a plugin
 
-The plugin configures the server for you. It runs the Docker image, so [get that](/docs/installation#get-the-server) first. In the cloned folder:
+You need [Docker](https://www.docker.com), and it must be running.
 
 ```sh
-codex plugin marketplace add ./
+codex plugin marketplace add nilavtalukdar06/endprobe
 codex plugin add endprobe@endprobe
 ```
 
 These commands were checked with Codex CLI 0.170.0. If your version has no `plugin add` command, install the plugin from the plugin directory in the desktop app.
+
+The plugin adds the server and [seven skills](/docs/integrations/commands). Codex uses them when your request fits, or type `$` to choose one.
+
+> [!TIP]
+> Codex waits 10 seconds for a server to start, which is too short for the first download. Run `docker pull nilavtalukdar1/endprobe` before you start Codex.
 
 To remove it:
 

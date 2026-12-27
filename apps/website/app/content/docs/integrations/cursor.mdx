@@ -1,13 +1,17 @@
 ---
 title: Cursor
-description: Add the server to Cursor's MCP configuration
+description: Install with a link, or add the server to Cursor's configuration
 ---
 
-[Get the Docker image](/docs/installation#get-the-server) first.
+You need [Docker](https://www.docker.com), and it must be running.
 
-## Configuration
+## With a link
 
-Add the server to one of these files:
+**[Install Endprobe in Cursor](https://cursor.com/install-mcp?name=endprobe&config=eyJjb21tYW5kIjoiZG9ja2VyIiwiYXJncyI6WyJydW4iLCItaSIsIi0tcm0iLCItLWFkZC1ob3N0PWhvc3QuZG9ja2VyLmludGVybmFsOmhvc3QtZ2F0ZXdheSIsIi12IiwiZW5kcHJvYmUtZGF0YTovZGF0YSIsIm5pbGF2dGFsdWtkYXIxL2VuZHByb2JlIl19)**
+
+Cursor opens and shows the settings before it saves them. The first start downloads the image, about 80 MB. If your client gives up waiting, run `docker pull nilavtalukdar1/endprobe` once and reconnect.
+
+## With a file
 
 | File                 | Available in                 |
 | -------------------- | ---------------------------- |
@@ -33,14 +37,37 @@ Add the server to one of these files:
 }
 ```
 
-For a native binary, set `command` to its absolute path and leave `args` out.
+For the [native program](/docs/installation#native-program), run `endprobe config cursor`. It prints the settings with the right path.
+
+## Files in your project
+
+To let the server read OpenAPI documents and uploads from one project, use that project's file and mount the folder:
+
+```json title=".cursor/mcp.json"
+{
+  "mcpServers": {
+    "endprobe": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "--add-host=host.docker.internal:host-gateway",
+        "-v",
+        "endprobe-data:/data",
+        "-v",
+        "${workspaceFolder}:/workspace:ro",
+        "nilavtalukdar1/endprobe"
+      ]
+    }
+  }
+}
+```
+
+If your version of Cursor does not fill in `${workspaceFolder}`, write the folder's full path. See [Files](/docs/operations/configuration#files) for what the server can read.
 
 ## Check the connection
 
 Open Cursor's settings and find the MCP servers. `endprobe` should be listed with its 61 tools. Then ask the agent to list your registered APIs.
 
 See [Cursor's MCP documentation](https://cursor.com/docs/mcp) for its other options.
-
-## Files in your project
-
-To read an OpenAPI document from your project or upload files from it, the server needs access to the folder. See [Files](/docs/operations/configuration#files).

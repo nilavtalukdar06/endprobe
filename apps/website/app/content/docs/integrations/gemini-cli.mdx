@@ -1,11 +1,21 @@
 ---
 title: Gemini CLI
-description: Add the server to Gemini CLI's settings
+description: Install the extension, or add the server to the settings
 ---
 
-[Get the Docker image](/docs/installation#get-the-server) first.
+You need [Docker](https://www.docker.com), and it must be running. Use **one** of the two methods below.
 
-## Configuration
+## As an extension
+
+```sh
+gemini extensions install https://github.com/nilavtalukdar06/endprobe
+```
+
+It adds the server and the [commands](/docs/integrations/commands), such as `/endprobe:test`. The server can read files in the folder where you start Gemini CLI. The first start downloads the image, about 80 MB. If your client gives up waiting, run `docker pull nilavtalukdar1/endprobe` once and reconnect.
+
+To remove it, run `gemini extensions uninstall endprobe`.
+
+## In the settings
 
 Add the server to `~/.gemini/settings.json`, or to `.gemini/settings.json` in one project:
 
@@ -28,14 +38,12 @@ Add the server to `~/.gemini/settings.json`, or to `.gemini/settings.json` in on
 }
 ```
 
-For a native binary, set `command` to its absolute path and leave `args` out.
+For the [native program](/docs/installation#native-program), run `endprobe config gemini`. It prints the settings with the right path.
+
+To read files from your project with this method, see [Files](/docs/operations/configuration#files).
 
 ## Check the connection
 
 Restart Gemini CLI and run `/mcp`. It lists the server and its tools.
 
-See [Gemini CLI's MCP documentation](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md) for timeouts and other options.
-
-## Files in your project
-
-To read an OpenAPI document from your project or upload files from it, the server needs access to the folder. See [Files](/docs/operations/configuration#files).
+See [Gemini CLI's documentation](https://geminicli.com/docs/) for timeouts and other options.

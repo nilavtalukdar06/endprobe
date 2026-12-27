@@ -21,8 +21,23 @@ export const docGroups: DocGroup[] = [
     icon: "plugs",
     pages: [
       {
+        slug: "integrations/overview",
+        title: "Choose an Integration",
+        icon: "flow",
+      },
+      {
+        slug: "integrations/commands",
+        title: "Commands & Skills",
+        icon: "sparkle",
+      },
+      {
         slug: "integrations/claude-code",
         title: "Claude Code",
+        icon: "claude-code",
+      },
+      {
+        slug: "integrations/claude-desktop",
+        title: "Claude Desktop",
         icon: "claude-code",
       },
       { slug: "integrations/codex", title: "Codex", icon: "codex" },
@@ -147,4 +162,8 @@ export const docPages = docGroups.flatMap((group) =>
 
 export const isToolPage = (slug: string) => slug.startsWith("tools/");
 
-export const integrations = docGroups[1].pages;
+const notClients = ["integrations/overview", "integrations/commands"];
+
+export const integrations = docGroups[1].pages.filter(
+  (page) => !notClients.includes(page.slug),
+);
