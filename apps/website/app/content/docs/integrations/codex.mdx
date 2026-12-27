@@ -29,7 +29,7 @@ codex plugin marketplace remove endprobe
 <Variant of="docker">
 
 ```sh
-codex mcp add endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
+codex mcp add endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 </Variant>
@@ -52,7 +52,7 @@ Codex gives a server 10 seconds to start and a tool 60 seconds to finish, unless
 [mcp_servers.endprobe]
 command = "docker"
 args = [
-  "run", "-i", "--rm", "--pull=never",
+  "run", "-i", "--rm",
   "--add-host=host.docker.internal:host-gateway",
   "-v", "endprobe-data:/data",
   "nilavtalukdar1/endprobe",

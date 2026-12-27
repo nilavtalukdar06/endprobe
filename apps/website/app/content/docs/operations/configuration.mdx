@@ -33,7 +33,7 @@ codex mcp add endprobe --env ENDPROBE_DATA_DIR="$HOME/.endprobe" -- /absolute/pa
 Add `-e ENDPROBE_SECRET_KEY` before the image name to pass the variable through from your client's environment:
 
 ```sh
-docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -e ENDPROBE_SECRET_KEY nilavtalukdar1/endprobe
+docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -e ENDPROBE_SECRET_KEY nilavtalukdar1/endprobe
 ```
 
 The data folder inside the container is always `/data`. To choose where it is kept, change the left side of `-v endprobe-data:/data`.
@@ -50,14 +50,14 @@ With Docker, a container sees none of your files until you mount them at `/works
 <Variant of="claude">
 
 ```sh
-claude mcp add endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
+claude mcp add endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
 ```
 
 </Variant>
 <Variant of="codex">
 
 ```sh
-codex mcp add endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
+codex mcp add endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
 ```
 
 </Variant>

@@ -40,7 +40,7 @@ claude plugin marketplace remove endprobe
 <Variant of="docker">
 
 ```sh
-claude mcp add --scope user endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
+claude mcp add --scope user endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 </Variant>
@@ -70,7 +70,6 @@ To offer the server to everyone who works on a repository, commit a `.mcp.json` 
         "run",
         "-i",
         "--rm",
-        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
         "endprobe-data:/data",

@@ -10,7 +10,7 @@ description: Common problems and how to solve them
 Check that Docker is running. Then run the command yourself. It should wait for input without errors:
 
 ```sh
-docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
+docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 The server writes errors to standard error, which most clients keep in their MCP logs.

@@ -17,7 +17,9 @@ ENV ENDPROBE_DATA_DIR=/data \
 USER app
 WORKDIR /data
 VOLUME /data
-LABEL org.opencontainers.image.title="Endprobe" \
-      org.opencontainers.image.description="MCP server that lets AI coding agents test backend APIs" \
+LABEL io.modelcontextprotocol.server.name="io.github.nilavtalukdar06/endprobe" \
+      org.opencontainers.image.title="Endprobe" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.description="Lets AI coding agents discover, test and load test REST and GraphQL APIs" \
       org.opencontainers.image.source="https://github.com/nilavtalukdar06/endprobe"
 ENTRYPOINT ["/usr/bin/tini", "--", "endprobe"]

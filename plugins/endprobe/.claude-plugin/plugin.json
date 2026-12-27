@@ -1,9 +1,16 @@
 {
   "name": "endprobe",
   "version": "0.2.0",
-  "description": "Discover, test and analyze backend APIs from their OpenAPI documents",
-  "author": { "name": "nilavtalukdar06" },
+  "description": "Discover, test, load test and analyze REST and GraphQL APIs",
+  "author": {
+    "name": "nilavtalukdar06"
+  },
   "repository": "https://github.com/nilavtalukdar06/endprobe",
   "license": "MIT",
-  "keywords": ["api", "testing", "openapi", "mcp"]
+  "keywords": [
+    "api",
+    "testing",
+    "openapi",
+    "mcp"
+  ]
 }
