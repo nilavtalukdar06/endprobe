@@ -16,6 +16,8 @@ use crate::security::decrypt_value;
 use crate::services::apis::get_api;
 use crate::services::execution::Secrets;
 use crate::services::execution::auth::{Credentials, find_profile, load_credentials};
+use crate::services::execution::multipart::{file_of, is_multipart};
+use crate::services::execution::prepare::plain as plain_value;
 use crate::services::execution::records::current_secrets;
 use crate::services::execution::redaction::Redactor;
 use crate::services::execution::templating::PLACEHOLDER;
@@ -143,7 +145,51 @@ enum AuthPlace {
     Key(String),
 }
 
-fn item(name: &str, request: &Value, script: Vec<String>, place: &AuthPlace) -> Value {
+fn form_field(name: &str, value: &Value, escaped: &mut Escaped, notes: &mut Vec<String>) -> Value {
+    let Some(file) = file_of(value) else {
+        if value.is_object() || value.is_array() {
+            return json!({"key": name, "value": json_body(value, escaped), "type": "text",
+                          "contentType": "application/json"});
+        }
+        return json!({"key": name, "value": plain(&plain_value(value)), "type": "text"});
+    };
+    let mut field = json!({"key": name, "type": "file"});
+    match file["path"].as_str() {
+        Some(path) => field["src"] = plain(path).into(),
+        None => {
+            field["src"] = json!([]);
+            notes.push(format!(
+                "Choose a file for {} in Postman, which cannot hold a file's content",
+                quoted(name)
+            ));
+        }
+    }
+    if let Some(kind) = file["content_type"].as_str() {
+        field["contentType"] = plain(kind).into();
+    }
+    field
+}
+
+fn form_data(fields: &Map<String, Value>, escaped: &mut Escaped, notes: &mut Vec<String>) -> Value {
+    let mut form = Vec::new();
+    for (name, value) in fields {
+        let values = value
+            .as_array()
+            .map_or(std::slice::from_ref(value), Vec::as_slice);
+        for value in values.iter().filter(|value| !value.is_null()) {
+            form.push(form_field(&plain(name), value, escaped, notes));
+        }
+    }
+    json!({"mode": "formdata", "formdata": form})
+}
+
+fn item(
+    name: &str,
+    request: &Value,
+    script: Vec<String>,
+    place: &AuthPlace,
+    notes: &mut Vec<String>,
+) -> Value {
     let headers = request["headers"].as_object().into_iter().flatten();
     let mut headers: Vec<(String, String)> = headers
         .map(|(name, value)| (plain(name), plain(&text(value))))
@@ -172,6 +218,10 @@ fn item(name: &str, request: &Value, script: Vec<String>, place: &AuthPlace) -> 
     let raw = match body {
         Value::Null => None,
         Value::String(text) => Some(json!({"mode": "raw", "raw": plain(text)})),
+        Value::Object(fields) if content_type.as_deref().is_some_and(is_multipart) => {
+            headers.retain(|(name, _)| !name.eq_ignore_ascii_case("content-type"));
+            Some(form_data(fields, &mut escaped, notes))
+        }
         Value::Object(_) if is_form => {
             let form = escaped.point(body, Escape::Url);
             let form = form.as_object().map(|form| urlencode_body(form, "{}"));
@@ -305,7 +355,13 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
         let mut items = Vec::new();
         for (step, record) in planned.steps.iter().zip(case.steps(db)?) {
             let script = test_script(&step.assertions, &step.extract)?;
-            items.push(item(&record.name, &step.request, script, &place));
+            items.push(item(
+                &record.name,
+                &step.request,
+                script,
+                &place,
+                &mut notes,
+            ));
             extracted.extend(step.extract.keys().cloned());
         }
         request_count += items.len();

@@ -11,4 +11,5 @@ mod restart;
 mod runs;
 mod support;
 mod tools;
+mod uploads;
 mod validation;

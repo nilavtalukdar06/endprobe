@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 use url::Url;
 
 use super::auth::{Credentials, OAuth2, basic_header, find_profile, resolve_credentials};
+use super::multipart::{self, is_multipart};
 use super::templating::{substitute, substitute_text};
 use super::{Secrets, Variables};
 use crate::compat::{dumps, quoted, text, urlencode, urlencode_body};
@@ -76,7 +77,7 @@ pub fn environment_variables(
     Ok((values, secrets))
 }
 
-fn plain(value: &Value) -> String {
+pub fn plain(value: &Value) -> String {
     match value {
         Value::Bool(flag) => flag.to_string(),
         other => text(other),
@@ -214,6 +215,17 @@ fn encode_body(request: &mut PreparedRequest) -> Result<Option<Vec<u8>>> {
     let content_type = headers
         .find(|(name, _)| name.eq_ignore_ascii_case("content-type"))
         .map(|(_, value)| value.to_lowercase());
+    if content_type.as_deref().is_some_and(is_multipart) {
+        let Some(fields) = request.body.as_object() else {
+            bail!("A multipart body must be an object");
+        };
+        let encoded = multipart::encode(fields)?;
+        request
+            .headers
+            .retain(|(name, _)| !name.eq_ignore_ascii_case("content-type"));
+        request.set_header("Content-Type", encoded.content_type);
+        return Ok(Some(encoded.content));
+    }
     match content_type {
         Some(kind) if kind.contains("x-www-form-urlencoded") => {
             let Some(fields) = request.body.as_object() else {
