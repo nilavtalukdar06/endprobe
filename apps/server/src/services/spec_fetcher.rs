@@ -5,13 +5,16 @@ use std::time::Duration;
 use reqwest::StatusCode;
 use serde::de::{DeserializeSeed, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Value};
+use url::Url;
 
+use super::files;
 use super::http::{NetworkError, client, header_map, read_body};
 use super::validation::split_url;
 use crate::bail;
 use crate::compat::{get, text};
 use crate::error::Result;
 use crate::server::network;
+use crate::tool_error;
 
 const COMMON_SPEC_PATHS: [&str; 7] = [
     "/openapi.json",
@@ -60,6 +63,28 @@ pub fn fetch_spec(
         "No OpenAPI/Swagger document found.\n{}",
         failures.join("\n")
     )
+}
+
+pub fn read_spec(path: &str) -> Result<(String, Value)> {
+    let file = files::read(path, MAX_SPEC_BYTES)?;
+    let document =
+        parse(&file.bytes).map_err(|error| tool_error!("{}: {}", file.name, error.detail))?;
+    let url = Url::from_file_path(&file.path)
+        .map_err(|()| tool_error!("{} has no usable path", file.name))?;
+    Ok((url.into(), document))
+}
+
+pub fn parse_spec(text: &str) -> Result<Value> {
+    if text.len() > MAX_SPEC_BYTES {
+        bail!("spec_document is larger than {MAX_SPEC_BYTES} bytes");
+    }
+    parse(text.as_bytes()).map_err(|error| tool_error!("spec_document: {}", error.detail))
+}
+
+pub fn saved_file(url: &str) -> Option<String> {
+    let path = Url::parse(url).ok()?;
+    let path = (path.scheme() == "file").then(|| path.to_file_path().ok())??;
+    Some(path.to_string_lossy().into_owned())
 }
 
 enum Download {

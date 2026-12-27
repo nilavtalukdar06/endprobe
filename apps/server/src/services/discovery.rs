@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -15,6 +17,8 @@ use crate::error::Result;
 use crate::models::{ApiSpec, AsJson, Id, Time};
 use crate::schemas::{DiscoveryResult, EndpointChanges, RequestSpec};
 use crate::tool_error;
+
+const MAX_SHOWN_REFERENCES: usize = 10;
 
 pub fn latest_spec(db: &Connection, api_id: Id) -> Result<Option<ApiSpec>> {
     first(
@@ -83,21 +87,21 @@ pub fn sign_in(api_id: Id, url: &str) -> std::result::Result<Option<Signed>, Net
 pub fn refresh_url(db: &Connection, api_id: Id) -> Result<String> {
     let spec = require_spec(db, api_id)?;
     let saved = get_api(db, api_id)?.spec_url.filter(|url| !url.is_empty());
-    saved
-        .or(spec.source_url)
-        .ok_or_else(|| tool_error!("No spec URL saved; run discover_api with spec_url"))
+    saved.or(spec.source_url).ok_or_else(|| {
+        tool_error!("No spec URL saved; run discover_api with spec_url or spec_path")
+    })
 }
 
 pub fn store_spec(
     db: &Connection,
     api_id: Id,
-    url: String,
+    url: Option<String>,
     document: Value,
 ) -> Result<DiscoveryResult> {
     get_api(db, api_id)?;
     db.execute(
         "UPDATE apis SET spec_url = ?1, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?2 AND spec_url IS NOT ?1",
+         WHERE id = ?2 AND ?1 IS NOT NULL AND spec_url IS NOT ?1",
         params![url, api_id],
     )?;
     let digest = Sha256::digest(dumps_sorted(&document));
@@ -112,7 +116,7 @@ pub fn store_spec(
     let changed = unchanged.is_none();
     let (spec_id, version, changes) = if let Some(spec) = unchanged {
         db.execute(
-            "UPDATE api_specs SET source_url = ? WHERE id = ?",
+            "UPDATE api_specs SET source_url = coalesce(?, source_url) WHERE id = ?",
             params![url, spec.id],
         )?;
         (spec.id, spec.version.clone(), None)
@@ -153,7 +157,48 @@ pub fn store_spec(
         endpoint_count: operations.len(),
         changed,
         changes,
+        notes: notes(&document),
     })
+}
+
+fn notes(document: &Value) -> Vec<String> {
+    let mut references = BTreeSet::new();
+    external_references(document, &mut references);
+    if references.is_empty() {
+        return Vec::new();
+    }
+    let shown: Vec<_> = references
+        .iter()
+        .take(MAX_SHOWN_REFERENCES)
+        .copied()
+        .collect();
+    let more = match references.len() - shown.len() {
+        0 => String::new(),
+        count => format!(" and {count} more"),
+    };
+    vec![format!(
+        "References to other files are not followed, so these parts are missing: {}{more}. \
+         Bundle the document into one file to include them",
+        shown.join(", ")
+    )]
+}
+
+fn external_references<'a>(node: &'a Value, found: &mut BTreeSet<&'a str>) {
+    match node {
+        Value::Object(map) => {
+            if let Some(reference) = map.get("$ref").and_then(Value::as_str)
+                && !reference.starts_with('#')
+            {
+                found.insert(reference);
+            }
+            map.values()
+                .for_each(|item| external_references(item, found));
+        }
+        Value::Array(items) => items
+            .iter()
+            .for_each(|item| external_references(item, found)),
+        _ => {}
+    }
 }
 
 fn store_endpoints(db: &Connection, spec_id: Id, operations: &Operations) -> Result<()> {

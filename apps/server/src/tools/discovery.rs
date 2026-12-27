@@ -1,12 +1,15 @@
 use rmcp::model::ToolAnnotations;
+use serde_json::Value;
 
 use super::read_only;
 use super::registry::Registry;
+use crate::bail;
 use crate::db::{read, write};
 use crate::error::Result;
 use crate::models::Id;
 use crate::schemas::{DiscoveryResult, EndpointFilters};
-use crate::services::spec_fetcher::fetch_spec;
+use crate::services::apis::get_api;
+use crate::services::spec_fetcher::{fetch_spec, parse_spec, read_spec, saved_file};
 use crate::services::{discovery, endpoints};
 
 arguments! {
@@ -15,6 +18,10 @@ arguments! {
         api_id: Id,
         #[schemars(description = "Spec URL; defaults to the saved one or common locations")]
         spec_url: Option<String>,
+        #[schemars(description = "Path of a spec file, relative to the project folder")]
+        spec_path: Option<String>,
+        #[schemars(description = "The spec's own text, in JSON or YAML; prefer spec_path for a file")]
+        spec_document: Option<String>,
     }
 
     struct RefreshSchema {
@@ -38,9 +45,39 @@ arguments! {
     }
 }
 
-fn fetch(api_id: Id, urls: Vec<String>) -> Result<DiscoveryResult> {
-    let (url, document) = fetch_spec(urls, |url| discovery::sign_in(api_id, url))?;
+fn store(api_id: Id, url: Option<String>, document: Value) -> Result<DiscoveryResult> {
     write(|db| discovery::store_spec(db, api_id, url, document))
+}
+
+fn fetch(api_id: Id, urls: Vec<String>) -> Result<DiscoveryResult> {
+    let file = urls.first().and_then(|url| saved_file(url));
+    let (url, document) = match file {
+        Some(path) => read_spec(&path)?,
+        None => fetch_spec(urls, |url| discovery::sign_in(api_id, url))?,
+    };
+    store(api_id, Some(url), document)
+}
+
+fn discover(arguments: DiscoverApi) -> Result<DiscoveryResult> {
+    let DiscoverApi {
+        api_id,
+        spec_url,
+        spec_path,
+        spec_document,
+    } = arguments;
+    read(|db| get_api(db, api_id))?;
+    match (spec_url, spec_path, spec_document) {
+        (None, Some(path), None) => {
+            let (url, document) = read_spec(&path)?;
+            store(api_id, Some(url), document)
+        }
+        (None, None, Some(text)) => store(api_id, None, parse_spec(&text)?),
+        (url, None, None) => fetch(
+            api_id,
+            read(|db| discovery::discovery_urls(db, api_id, url.as_deref()))?,
+        ),
+        _ => bail!("Give only one of spec_url, spec_path and spec_document"),
+    }
 }
 
 pub fn register(tools: &mut Registry) {
@@ -50,19 +87,14 @@ pub fn register(tools: &mut Registry) {
         .open_world(true);
     tools.tool(
         "discover_api",
-        "Discover an API's endpoints from its OpenAPI/Swagger document. If the document needs a \
-         login, the API's configured auth is used.",
+        "Discover an API's endpoints from its OpenAPI/Swagger document, at a URL, in a file or \
+         given as text. If a URL needs a login, the API's configured auth is used.",
         fetches.clone(),
-        |DiscoverApi { api_id, spec_url }| {
-            fetch(
-                api_id,
-                read(|db| discovery::discovery_urls(db, api_id, spec_url.as_deref()))?,
-            )
-        },
+        discover,
     );
     tools.tool(
         "refresh_api_schema",
-        "Fetch the API's spec again and report added, removed and changed endpoints.",
+        "Read the API's spec again from its saved URL or file and report added, removed and changed endpoints.",
         fetches,
         |RefreshSchema { api_id }| {
             fetch(api_id, vec![read(|db| discovery::refresh_url(db, api_id))?])

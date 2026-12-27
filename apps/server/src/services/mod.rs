@@ -7,6 +7,7 @@ pub mod endpoints;
 pub mod environments;
 pub mod execution;
 pub mod export;
+pub mod files;
 pub mod generation;
 pub mod history;
 pub mod http;

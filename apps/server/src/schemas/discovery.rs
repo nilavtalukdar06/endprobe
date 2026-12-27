@@ -15,7 +15,8 @@ pub struct EndpointChanges {
 pub struct DiscoveryResult {
     pub api_id: Id,
     pub spec_id: Id,
-    pub spec_url: String,
+    #[schemars(description = "Where the document came from; null when its text was given.")]
+    pub spec_url: Option<String>,
     pub spec_format: String,
     pub title: Option<String>,
     pub version: String,
@@ -24,6 +25,7 @@ pub struct DiscoveryResult {
     pub changed: bool,
     #[schemars(description = "Differences from the previous version, if there was one.")]
     pub changes: Option<EndpointChanges>,
+    pub notes: Vec<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
