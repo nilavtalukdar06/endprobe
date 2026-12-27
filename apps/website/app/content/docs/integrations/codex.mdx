@@ -7,20 +7,25 @@ Use **one** of the two methods below.
 
 ## As a plugin
 
-The plugin configures the server for you. It runs the Docker image, so [get that](/docs/installation#get-the-server) first. In the cloned folder:
+You need [Docker](https://www.docker.com), and it must be running.
 
 ```sh
-codex plugin marketplace add ./
-codex plugin add api-testing@api-testing-mcp
+codex plugin marketplace add nilavtalukdar06/endprobe
+codex plugin add endprobe@endprobe
 ```
 
 These commands were checked with Codex CLI 0.170.0. If your version has no `plugin add` command, install the plugin from the plugin directory in the desktop app.
 
+The plugin adds the server and [seven skills](/docs/integrations/commands). Codex uses them when your request fits, or type `$` to choose one.
+
+> [!TIP]
+> Codex waits 10 seconds for a server to start, which is too short for the first download. Run `docker pull nilavtalukdar1/endprobe` before you start Codex.
+
 To remove it:
 
 ```sh
-codex plugin remove api-testing@api-testing-mcp
-codex plugin marketplace remove api-testing-mcp
+codex plugin remove endprobe@endprobe
+codex plugin marketplace remove endprobe
 ```
 
 ## As an MCP server
@@ -29,32 +34,32 @@ codex plugin marketplace remove api-testing-mcp
 <Variant of="docker">
 
 ```sh
-codex mcp add api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
+codex mcp add endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 </Variant>
 <Variant of="native">
 
 ```sh
-codex mcp add api-testing -- /absolute/path/to/api-testing-mcp
+codex mcp add endprobe -- /absolute/path/to/endprobe
 ```
 
 </Variant>
 </Variants>
 
-Check the result with `codex mcp list`, or `/mcp` in the Codex terminal. Remove it with `codex mcp remove api-testing`.
+Check the result with `codex mcp list`, or `/mcp` in the Codex terminal. Remove it with `codex mcp remove endprobe`.
 
 ## Timeouts
 
 Codex gives a server 10 seconds to start and a tool 60 seconds to finish, unless you set other values. You can raise both in the configuration file:
 
 ```toml title="~/.codex/config.toml" {9-10}
-[mcp_servers.api-testing]
+[mcp_servers.endprobe]
 command = "docker"
 args = [
-  "run", "-i", "--rm", "--pull=never",
+  "run", "-i", "--rm",
   "--add-host=host.docker.internal:host-gateway",
-  "-v", "api-testing-data:/data",
+  "-v", "endprobe-data:/data",
   "nilavtalukdar1/endprobe",
 ]
 startup_timeout_sec = 60
@@ -62,3 +67,7 @@ tool_timeout_sec = 330
 ```
 
 Test runs return after 30 seconds by default and continue in the background, so the default is usually enough. Raise `tool_timeout_sec` if you ask for a longer `wait_seconds`, which can be up to 300.
+
+## Files in your project
+
+To read an OpenAPI document from your project or upload files from it, the server needs access to the folder. See [Files](/docs/operations/configuration#files).

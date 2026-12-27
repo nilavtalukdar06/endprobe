@@ -3,7 +3,7 @@ title: Other Clients
 description: Connect any client that starts local MCP servers
 ---
 
-Any client that starts stdio servers will work. [Get the Docker image](/docs/installation#get-the-server) first.
+Any client that starts stdio servers will work. You need [Docker](https://www.docker.com).
 
 ## Configuration
 
@@ -12,16 +12,15 @@ Most clients use this form:
 ```json
 {
   "mcpServers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
         "-i",
         "--rm",
-        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }
@@ -29,7 +28,7 @@ Most clients use this form:
 }
 ```
 
-For a native binary, set `command` to its absolute path and leave `args` out.
+The first start downloads the image, about 80 MB. If your client gives up waiting, run `docker pull nilavtalukdar1/endprobe` once and reconnect.
 
 ## The Docker options
 
@@ -39,10 +38,13 @@ Each option matters:
 | ---------------------------------------------- | ------------------------------------------------------------- |
 | `-i`                                           | Required. The client talks to the server over standard input  |
 | `--rm`                                         | Removes the container when the client disconnects             |
-| `--pull=never`                                 | Uses only the image on your computer, until you update it     |
 | `--add-host=host.docker.internal:host-gateway` | Lets the server reach your computer on Linux                  |
-| `-v api-testing-data:/data`                    | Keeps your data. Without it, everything is lost on disconnect |
+| `-v endprobe-data:/data`                       | Keeps your data. Without it, everything is lost on disconnect |
 
 ## Several clients at once
 
 Clients that use the same data folder share the same APIs, suites and results. You can generate tests in one and run them from another.
+
+## Files in your project
+
+To read an OpenAPI document from your project or upload files from it, the server needs access to the folder. See [Files](/docs/operations/configuration#files).

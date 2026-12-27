@@ -1,10 +1,10 @@
 {
-  "name": "api-testing-mcp",
+  "name": "endprobe",
   "interface": { "displayName": "Endprobe" },
   "plugins": [
     {
-      "name": "api-testing",
-      "source": { "source": "local", "path": "./plugins/api-testing" },
+      "name": "endprobe",
+      "source": { "source": "local", "path": "./plugins/endprobe" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
       "category": "Developer Tools"
     }

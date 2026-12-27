@@ -39,6 +39,7 @@ pub struct TestExecutionSummary {
 pub struct HistoryCleared {
     pub test_executions: usize,
     pub request_executions: usize,
+    pub load_tests: usize,
     pub report_files: usize,
     #[schemars(description = "Old runs left in place because a baseline is built on them.")]
     pub kept_for_baselines: i64,

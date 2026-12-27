@@ -43,6 +43,14 @@ fn require_idle(db: &Connection, suite_id: Id) -> Result<()> {
              stop_test_execution"
         );
     }
+    let loaded = count(
+        db,
+        "SELECT count(*) FROM load_tests WHERE suite_id = ? AND status IN ('pending', 'running')",
+        [suite_id],
+    )?;
+    if loaded > 0 {
+        bail!("A load test of this suite is still running; wait for it, or use stop_load_test");
+    }
     Ok(())
 }
 
@@ -222,6 +230,10 @@ pub fn add_test_cases(
     summarize(db, suite)
 }
 
+pub fn describe_suite(db: &Connection, suite_id: Id) -> Result<TestSuiteSummary> {
+    summarize(db, get_suite(db, suite_id)?)
+}
+
 pub fn delete_test_suite(db: &Connection, suite_id: Id) -> Result<Deleted> {
     let suite = get_suite(db, suite_id)?;
     require_idle(db, suite_id)?;
@@ -230,6 +242,7 @@ pub fn delete_test_suite(db: &Connection, suite_id: Id) -> Result<Deleted> {
         ("test_cases", "test_cases"),
         ("test_executions", "test_executions"),
         ("baselines", "test_baselines"),
+        ("load_tests", "load_tests"),
     ] {
         let sql = format!("SELECT count(*) FROM {table} WHERE suite_id = ?");
         also_deleted.insert(kind, count(db, &sql, [suite_id])?);

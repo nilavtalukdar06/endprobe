@@ -1,36 +1,76 @@
 ---
 title: OpenCode
-description: Add the server to OpenCode's configuration
+description: Add the server and its commands to OpenCode
 ---
 
-[Get the Docker image](/docs/installation#get-the-server) first.
+You need [Docker](https://www.docker.com), and it must be running.
 
 ## Configuration
 
-OpenCode takes the program and its arguments as one list:
+Add this to `~/.config/opencode/opencode.json`, or to `opencode.json` in one project. OpenCode 1 and 2 use different forms. `opencode --version` shows which one you have.
 
-```jsonc title="opencode.jsonc"
+For OpenCode 1:
+
+```json title="opencode.json"
 {
+  "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "api-testing": {
+    "endprobe": {
       "type": "local",
       "command": [
         "docker",
         "run",
         "-i",
         "--rm",
-        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
-        "nilavtalukdar1/endprobe",
+        "endprobe-data:/data",
+        "nilavtalukdar1/endprobe"
       ],
       "enabled": true,
-    },
-  },
+      "timeout": 60000
+    }
+  }
 }
 ```
 
-For a native binary, give its absolute path as the only item of `command`.
+For OpenCode 2:
 
-See [OpenCode's MCP documentation](https://opencode.ai/docs/mcp-servers/) for its other options.
+```json title="opencode.json"
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "endprobe": {
+        "type": "local",
+        "command": [
+          "docker",
+          "run",
+          "-i",
+          "--rm",
+          "--add-host=host.docker.internal:host-gateway",
+          "-v",
+          "endprobe-data:/data",
+          "nilavtalukdar1/endprobe"
+        ]
+      }
+    }
+  }
+}
+```
+
+The first start downloads the image, about 80 MB. If your client gives up waiting, run `docker pull nilavtalukdar1/endprobe` once and reconnect.
+
+## Check the connection
+
+```sh
+opencode mcp list
+```
+
+`endprobe` should be connected. OpenCode then offers the server's [commands](/docs/integrations/commands), such as `/endprobe:test`.
+
+These steps were checked with OpenCode 1.18. See [OpenCode's MCP documentation](https://opencode.ai/docs/mcp-servers/) for its other options.
+
+## Files in your project
+
+To read an OpenAPI document from your project or upload files from it, the server needs access to the folder. See [Files](/docs/operations/configuration#files).

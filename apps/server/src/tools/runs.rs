@@ -177,7 +177,8 @@ pub fn register(tools: &mut Registry) {
     );
     tools.tool(
         "clear_history",
-        "Permanently delete old test executions, single request executions and report files. \
+        "Permanently delete old test executions, load tests, single request executions and report \
+         files. \
          Suites, and runs that baselines are built on, are kept.",
         destroys(),
         |ClearHistory {

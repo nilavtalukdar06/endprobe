@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fs;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
@@ -184,4 +185,70 @@ fn specs_are_found_read_and_refreshed() {
     c.ok("unregister_api", this);
     let db = root.database();
     assert_eq!((count(&db, "api_specs"), count(&db, "endpoints")), (0, 0));
+}
+
+#[test]
+fn specs_are_read_from_files_and_text() {
+    let root = DataDir::new();
+    let c = Client::start(&root);
+    let api = c.register("shop", NOWHERE);
+    let from = |field: &str, value: &str| json!({"api_id": api, field: value});
+    let saved = || c.ok("get_api_details", json!({"api_id": api}))["spec_url"].take();
+
+    let pasted = c.ok("discover_api", from("spec_document", LEGACY));
+    assert_eq!(
+        (&pasted["spec_url"], &pasted["endpoint_count"]),
+        (&Value::Null, &json!(2))
+    );
+    assert_eq!(saved(), Value::Null);
+    c.fails("refresh_api_schema", json!({"api_id": api}), "spec_path");
+
+    fs::create_dir(root.join("my docs")).unwrap();
+    let file = root.join("my docs/openapi.json");
+    fs::write(&file, spec().to_string()).unwrap();
+    let first = c.ok("discover_api", from("spec_path", "my docs/openapi.json"));
+    assert_eq!(first["endpoint_count"], 3);
+    assert_eq!(first["notes"], json!([]));
+    assert_eq!(first["spec_url"], saved());
+    assert!(saved().as_str().unwrap().starts_with("file:///"));
+
+    let mut changed = spec();
+    changed["paths"]["/health"] =
+        json!({"get": {"responses": {"200": {"$ref": "common.yaml#/Ok"}}}});
+    fs::write(&file, changed.to_string()).unwrap();
+    for again in [
+        c.ok("refresh_api_schema", json!({"api_id": api})),
+        c.ok("discover_api", json!({"api_id": api})),
+    ] {
+        assert_eq!(again["endpoint_count"], 4);
+        let note = again["notes"][0].as_str().unwrap();
+        assert!(note.contains("common.yaml#/Ok"), "{note}");
+    }
+
+    fs::write(root.join("legacy.yaml"), LEGACY).unwrap();
+    let legacy = c.ok("discover_api", from("spec_path", "legacy.yaml"));
+    assert_eq!(legacy["spec_format"], "swagger 2.0");
+
+    fs::write(root.join("page.html"), "<html></html>").unwrap();
+    for (path, problem) in [
+        ("page.html", "not an OpenAPI"),
+        ("missing.yaml", "no file"),
+        ("../", "outside"),
+        ("/etc/hosts", "outside"),
+        (".secret.key", "own data"),
+        ("app.db", "own data"),
+    ] {
+        if path == ".secret.key" {
+            fs::write(root.join(path), "x").unwrap();
+        }
+        c.fails("discover_api", from("spec_path", path), problem);
+    }
+    c.fails(
+        "discover_api",
+        from("spec_document", "a: ["),
+        "spec_document",
+    );
+    let mut both = from("spec_path", "legacy.yaml");
+    both["spec_document"] = json!(LEGACY);
+    c.fails("discover_api", both, "only one");
 }

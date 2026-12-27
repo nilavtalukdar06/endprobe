@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "endprobe": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "--add-host=host.docker.internal:host-gateway",
+        "-v",
+        "endprobe-data:/data",
+        "-e",
+        "ENDPROBE_PROMPTS=off",
+        "nilavtalukdar1/endprobe"
+      ]
+    }
+  }
+}

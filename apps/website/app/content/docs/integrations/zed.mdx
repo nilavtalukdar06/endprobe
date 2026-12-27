@@ -3,7 +3,7 @@ title: Zed
 description: Add the server to Zed's agent
 ---
 
-[Get the Docker image](/docs/installation#get-the-server) first.
+You need [Docker](https://www.docker.com), and it must be running. The first start downloads the image, about 80 MB. If your client gives up waiting, run `docker pull nilavtalukdar1/endprobe` once and reconnect.
 
 ## Configuration
 
@@ -12,16 +12,15 @@ Zed calls MCP servers context servers. Add this to your settings file, or use **
 ```json title="settings.json"
 {
   "context_servers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
         "-i",
         "--rm",
-        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }
@@ -32,3 +31,7 @@ Zed calls MCP servers context servers. Add this to your settings file, or use **
 For a native binary, set `command` to its absolute path and leave `args` out.
 
 See [Zed's MCP documentation](https://zed.dev/docs/ai/mcp) for tool permissions.
+
+## Files in your project
+
+To read an OpenAPI document from your project or upload files from it, the server needs access to the folder. See [Files](/docs/operations/configuration#files).

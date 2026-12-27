@@ -7,17 +7,19 @@ description: Common problems and how to solve them
 
 ### The server fails to connect
 
-Check that Docker is running. Then run the command yourself. It should wait for input without errors:
+Check that Docker is running. If you have just installed Endprobe, the image may still have been downloading when your client gave up. Run `docker pull nilavtalukdar1/endprobe`, then reconnect.
+
+If that does not help, run the command yourself. It should wait for input without errors:
 
 ```sh
-docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
+docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 The server writes errors to standard error, which most clients keep in their MCP logs.
 
-### No such image: nilavtalukdar1/endprobe
+### The image cannot be downloaded
 
-Download it:
+Try it yourself, to see the reason:
 
 ```sh
 docker pull nilavtalukdar1/endprobe:latest
@@ -41,13 +43,23 @@ Inside a container, `localhost` is the container. Use `host.docker.internal` in 
 
 ### host.docker.internal fails on Linux
 
-The API must listen on an address other than `127.0.0.1`, such as `0.0.0.0`. Otherwise, use the [native binary](/docs/installation#get-the-server).
+The API must listen on an address other than `127.0.0.1`, such as `0.0.0.0`. If you cannot change that, [build the program yourself](/docs/installation#build-it-yourself) and run it outside Docker.
+
+## Files
+
+### The files folder does not exist, or there is no such file
+
+A container sees only the folders you mount. Add `-v "$PWD":/workspace:ro` to the Docker command, as shown in [Files](/docs/operations/configuration#files).
 
 ## Data
 
 ### Data disappears between sessions
 
-Add `-v api-testing-data:/data` to the Docker command.
+Add `-v endprobe-data:/data` to the Docker command.
+
+### Data is gone after updating to 0.2.0
+
+The data volume has a new name. [Copy the old one](/docs/installation#moving-from-api-testing).
 
 ### Permission denied with a folder mounted at /data on Linux
 

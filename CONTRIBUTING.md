@@ -57,7 +57,10 @@ apps/api/           An HTTP API (Hono and Bun), deployed to Vercel
   src/              Routes, and the documentation chatbot
   scripts/          The local server, and indexing the documentation in Qdrant
   tests/            Tests for the routes, the chatbot and the indexing
-plugins/            The Claude Code and Codex plugin
+plugins/            The Claude Code, Codex and Cursor plugin, with the skills
+integrations/       Settings for OpenCode, and the Docker Hub page
+commands/           Gemini CLI commands, made from the skills
+scripts/            Makes the files for each client
 .claude-plugin/     Claude Code marketplace
 .agents/plugins/    Codex marketplace
 Cargo.toml          Cargo workspace
@@ -255,16 +258,41 @@ To change the database, work in `apps/server`: add an SQL file to `migrations/`,
 list it in `MIGRATIONS` in `src/db.rs`, and update `src/models.rs` and
 `tests/data/schema.sql`.
 
+## Working on the integrations
+
+The skills in `plugins/endprobe/skills` are the only copy of the instructions that you
+edit. The server offers them as MCP prompts, and a script turns them into commands
+for Gemini CLI. The same script writes the version and the Docker command into the
+files of every client:
+
+```sh
+npm run integrations              # after changing a skill, the version or the command
+npm run integrations -- --check   # what CI runs. It compares the documentation too
+claude plugin validate .
+```
+
+A new skill must also be added to the list in `apps/server/src/prompts.rs`.
+
 ## Releasing
 
-1. Set the new version in `apps/server/Cargo.toml` and in both `plugin.json`
-   files under `plugins/api-testing/`.
-2. Run the server and website checks above, and `docker build -t nilavtalukdar1/endprobe .`
-3. Commit, tag and push.
-4. Publish the image to Docker Hub, for both processor types:
+1. Set the new version in `apps/server/Cargo.toml`, run `cargo check` and
+   `npm run integrations`, and update the changelog.
+2. Merge it into `main` once CI has passed.
+3. Publish the image to Docker Hub, for both processor types:
 
    ```sh
    docker buildx build --platform linux/amd64,linux/arm64 \
      -t nilavtalukdar1/endprobe:<version> \
      -t nilavtalukdar1/endprobe:latest --push .
+   ```
+
+   The text for its page is in `integrations/docker-hub.md`.
+
+4. Update the listing in the [MCP Registry](https://registry.modelcontextprotocol.io),
+   which reads `server.json` and checks a label in the image:
+
+   ```sh
+   brew install mcp-publisher
+   mcp-publisher login github
+   mcp-publisher publish
    ```

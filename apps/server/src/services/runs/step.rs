@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use reqwest::Client;
 use rusqlite::params;
 use serde_json::{Map, Value, json};
 
@@ -14,12 +15,13 @@ use crate::schemas::RequestSpec;
 use crate::services::execution::extraction::{extract_value, is_sensitive_name};
 use crate::services::execution::prepare::{PreparedRequest, RequestOptions, prepare_request};
 use crate::services::execution::redaction::{MASK, Redactor, mask_headers};
-use crate::services::execution::send::{Outcome, TIMEOUT, send_request};
+use crate::services::execution::send::{Outcome, Sending, SharedToken, TIMEOUT, send_with};
 use crate::services::execution::{Secrets, Variables};
 use crate::tool_error;
 
 const MAX_STORED_BODY: usize = 20_000;
 const MAX_STORED_VALUE: usize = 1_000;
+const MAX_EXPLAINED_VALUE: usize = 100;
 const SENSITIVE_FIELDS: [&str; 12] = [
     "access_token",
     "accesstoken",
@@ -71,24 +73,105 @@ fn prepare(target: &Target, step: &PlannedStep, variables: &Variables) -> Result
     })
 }
 
+#[derive(Default)]
+pub struct Shared<'a> {
+    pub client: Option<&'a Client>,
+    pub token: Option<&'a SharedToken>,
+}
+
+pub struct Attempt<'a> {
+    pub passed: bool,
+    error: Option<String>,
+    exchange: Option<Exchange<'a>>,
+}
+
+impl Attempt<'_> {
+    pub fn was_sent(&self) -> bool {
+        self.exchange.is_some()
+    }
+
+    pub fn status_code(&self) -> Option<i64> {
+        self.exchange.as_ref()?.outcome.status_code
+    }
+
+    pub fn latency_ms(&self) -> Option<f64> {
+        let outcome = &self.exchange.as_ref()?.outcome;
+        outcome.status_code.and(outcome.latency_ms)
+    }
+
+    pub fn explain(&self) -> Option<String> {
+        if self.passed {
+            return None;
+        }
+        let Some(exchange) = &self.exchange else {
+            return self.error.clone();
+        };
+        let failed = exchange
+            .verdicts
+            .iter()
+            .find(|(_, verdict)| !verdict.passed);
+        let reason = self.error.clone().or_else(|| {
+            let (assertion, verdict) = failed?;
+            let Assertion {
+                field,
+                operator,
+                expected_value,
+                ..
+            } = assertion;
+            let found = match (&verdict.message, field.as_str()) {
+                (Some(message), _) => format!(": {message}"),
+                (None, "status") => format!(", got {}", text(&verdict.actual)),
+                _ => String::new(),
+            };
+            let expected = shorten(expected_value.clone(), MAX_EXPLAINED_VALUE);
+            Some(format!(
+                "expected {field} {operator} {}{found}",
+                text(&expected)
+            ))
+        });
+        Some(Redactor::new(&exchange.secrets()).text(&reason?))
+    }
+}
+
+pub fn step_timeout(step: &PlannedStep) -> Duration {
+    let timeout = step.timeout_ms.filter(|timeout| *timeout > 0);
+    timeout.map_or(TIMEOUT, |timeout| Duration::from_millis(timeout as u64))
+}
+
 pub fn run_step(
     target: &Target,
     case_id: Id,
     step: &PlannedStep,
     variables: &mut Variables,
 ) -> Result<bool> {
+    let Attempt {
+        passed,
+        error,
+        exchange,
+    } = attempt(target, step, variables, &Shared::default())?;
+    let status = if passed {
+        StepStatus::Passed
+    } else {
+        StepStatus::Failed
+    };
+    record(target, case_id, step, status, error, exchange)?;
+    Ok(passed)
+}
+
+pub fn attempt<'a>(
+    target: &Target,
+    step: &'a PlannedStep,
+    variables: &mut Variables,
+    shared: &Shared<'_>,
+) -> Result<Attempt<'a>> {
     let mut prepared = match prepare(target, step, variables) {
         Ok(prepared) => prepared,
         Err(Error::Tool(message)) => {
-            record(
-                target,
-                case_id,
-                step,
-                StepStatus::Failed,
-                Some(message),
-                None,
-            )?;
-            return Ok(false);
+            return Ok(Attempt {
+                passed: false,
+                error: Some(message),
+                exchange: None,
+            });
         }
         Err(error) => return Err(error),
     };
@@ -97,9 +180,13 @@ pub fn run_step(
         .secrets
         .extend(sensitive.map(|(_, value)| value.clone()));
 
-    let timeout = step.timeout_ms.filter(|timeout| *timeout > 0);
-    let timeout = timeout.map_or(TIMEOUT, |timeout| Duration::from_millis(timeout as u64));
-    let outcome = send_request(&mut prepared, timeout);
+    let sending = Sending {
+        timeout: step_timeout(step),
+        client: shared.client,
+        token: shared.token,
+        ..Sending::default()
+    };
+    let outcome = send_with(&mut prepared, &sending);
 
     let mut verdicts = Vec::new();
     let mut problems = Vec::new();
@@ -143,19 +230,15 @@ pub fn run_step(
     }
 
     let passed = problems.is_empty() && verdicts.iter().all(|(_, verdict)| verdict.passed);
-    let status = if passed {
-        StepStatus::Passed
-    } else {
-        StepStatus::Failed
-    };
-    let error = (!problems.is_empty()).then(|| problems.join("; "));
-    let exchange = Exchange {
-        prepared,
-        outcome,
-        verdicts,
-    };
-    record(target, case_id, step, status, error, Some(exchange))?;
-    Ok(passed)
+    Ok(Attempt {
+        passed,
+        error: (!problems.is_empty()).then(|| problems.join("; ")),
+        exchange: Some(Exchange {
+            prepared,
+            outcome,
+            verdicts,
+        }),
+    })
 }
 
 pub fn record_skipped(target: &Target, case_id: Id, step: &PlannedStep) -> Result<()> {
@@ -176,6 +259,15 @@ struct Exchange<'a> {
     verdicts: Vec<(&'a Assertion, Verdict)>,
 }
 
+impl Exchange<'_> {
+    fn secrets(&self) -> Secrets {
+        let mut secrets = self.prepared.secrets.clone();
+        sensitive_values(&parse_body(&self.outcome.response.body), &mut secrets);
+        secrets.extend(self.outcome.response.cookies.values().map(text));
+        secrets
+    }
+}
+
 fn record(
     target: &Target,
     case_id: Id,
@@ -186,14 +278,9 @@ fn record(
 ) -> Result<()> {
     let mut secrets = Secrets::new();
     let mut body = Value::Null;
-    if let Some(Exchange {
-        prepared, outcome, ..
-    }) = &exchange
-    {
-        body = parse_body(&outcome.response.body);
-        secrets.extend(prepared.secrets.clone());
-        sensitive_values(&body, &mut secrets);
-        secrets.extend(outcome.response.cookies.values().map(text));
+    if let Some(exchange) = &exchange {
+        body = parse_body(&exchange.outcome.response.body);
+        secrets = exchange.secrets();
     }
     let redactor = Redactor::new(&secrets);
 
