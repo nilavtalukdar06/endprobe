@@ -1,6 +1,6 @@
 {
   "name": "api-testing",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Discover, test and analyze backend APIs from their OpenAPI documents",
   "author": { "name": "nilavtalukdar06" },
   "repository": "https://github.com/nilavtalukdar06/endprobe",

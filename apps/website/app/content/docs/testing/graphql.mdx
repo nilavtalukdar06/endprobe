@@ -1,0 +1,38 @@
+---
+title: GraphQL
+description: Read a GraphQL schema, send queries and generate tests
+---
+
+GraphQL APIs have one endpoint and describe themselves, so they do not need an OpenAPI document. Register the API as usual, then ask:
+
+> Discover the GraphQL schema of my shop API, then generate and run tests for its queries.
+
+## Read the schema
+
+`discover_graphql_schema` asks the API for its schema with an introspection query, using the API's [configured auth](/docs/concepts/authentication). It looks at `/graphql` under the base URL. Give another `path` if yours is elsewhere.
+
+Many servers turn introspection off outside development. In that case, save an introspection result as a JSON file in your project and pass its path as `introspection_path`. See [Files](/docs/operations/configuration#files) for which files can be read.
+
+`list_graphql_operations` then shows each query and mutation with its arguments and an example.
+
+## Send a query
+
+`execute_graphql` sends one query or mutation with its variables. GraphQL servers often report a problem with status 200, so the result lists the GraphQL errors and says whether the query succeeded.
+
+## Generate tests
+
+`generate_graphql_tests` drafts these cases for each query:
+
+| Case             | Expects                         |
+| ---------------- | ------------------------------- |
+| Valid request    | Status 200, data, and no errors |
+| Missing argument | An error                        |
+| Wrong type       | An error                        |
+
+Mutations change data, so they are left out unless you name them or set `include_mutations`. An `ID` argument becomes a [variable](/docs/concepts/variables) such as `{{user_id}}`, which you set to a real ID.
+
+The cases are ordinary test cases. Save them in a suite, and use `body.data` and `body.errors` in your own [assertions](/docs/testing/assertions).
+
+## What is not supported
+
+Subscriptions, and schemas in SDL files (`.graphql`).

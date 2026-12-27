@@ -61,11 +61,15 @@ For other clients, see [Codex](#codex) and [other MCP clients](#other-mcp-client
 
 ## Features
 
-- **Discovery** from OpenAPI 3.x and Swagger 2.0 documents, in JSON or YAML.
+- **Discovery** from OpenAPI 3.x and Swagger 2.0 documents, in JSON or YAML, at a
+  URL or in a local file.
+- **GraphQL**: schema discovery, queries and generated tests.
 - **Test generation** for successful calls, edge cases, security checks and
   multi-step workflows.
 - **Test runs** with setup and cleanup phases, assertions, and values passed from
   one step to the next.
+- **File uploads** with multipart forms.
+- **Load tests** with several users, response time percentiles and thresholds.
 - **Analysis** that separates likely API defects from mistakes in the test setup.
 - **Regression detection** against a saved baseline.
 - **Reports and exports** in Markdown, JSON, JUnit XML and Postman v2.1.
@@ -413,13 +417,15 @@ case.
 
 ## Tool reference
 
-There are 53 tools.
+There are 61 tools.
 
 | Area                  | Tools                                                                                                                                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | APIs and environments | `register_api` `update_api` `unregister_api` `list_apis` `get_api_details` `register_environment` `update_environment` `switch_environment` `delete_environment`                                                                 |
 | Discovery             | `discover_api` `refresh_api_schema` `list_endpoints` `inspect_endpoint` `get_api_schema`                                                                                                                                         |
 | Requests              | `execute_request` `execute_batch_requests` `configure_auth` `set_request_variables` `delete_request_variable` `extract_response_variables` `get_execution_details`                                                               |
+| GraphQL               | `discover_graphql_schema` `list_graphql_operations` `execute_graphql` `generate_graphql_tests`                                                                                                                                   |
+| Load testing          | `run_load_test` `get_load_test_results` `list_load_tests` `stop_load_test`                                                                                                                                                       |
 | Writing tests         | `generate_test_cases` `generate_edge_cases` `generate_security_tests` `generate_workflow_tests` `save_test_suite` `add_test_cases` `list_test_suites` `get_test_case` `update_test_case` `delete_test_suite` `get_test_coverage` |
 | Running tests         | `run_test_suite` `run_test_case` `run_test_scenario` `rerun_failed_tests` `stop_test_execution` `get_test_results` `list_test_executions` `clear_history`                                                                        |
 | Validation            | `validate_response_schema` `assert_response` `compare_responses` `validate_api_contract`                                                                                                                                         |
@@ -433,6 +439,7 @@ Your MCP client shows each tool's description and parameters.
 | Variable                     | Purpose                                             | Default                                                                                                                                                          |
 | ---------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `API_TESTING_MCP_DATA_DIR`   | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
+| `API_TESTING_MCP_FILES_DIR`  | Folder that spec files and uploads may be read from | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
 | `API_TESTING_MCP_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
 
 Set variables for a native binary like this:
@@ -447,6 +454,20 @@ codex mcp add api-testing --env API_TESTING_MCP_DATA_DIR="$HOME/.api-testing-mcp
 
 With Docker, add `-e API_TESTING_MCP_SECRET_KEY` before the image name to pass the
 variable through from your client's environment.
+
+### Files
+
+The server reads files, such as an OpenAPI document or a file to upload, from one
+folder only. A native binary uses the folder your client starts it in. A container
+sees no files until you mount your project at `/workspace`. In your project's
+folder:
+
+```sh
+claude mcp add api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
+```
+
+This keeps the folder you ran it in, so leave out `--scope user` and run it once in
+each project. The plugins do not mount a folder.
 
 ## Data and backups
 
@@ -489,6 +510,9 @@ Without `.secret.key`, stored secrets cannot be read.
   `API_TESTING_MCP_SECRET_KEY`.
 - **Credentials stay on their server.** Stored credentials are sent only to the
   environment's own server, and requests do not follow redirects.
+- **Files are read from one folder only**, and never the server's own database or
+  key. Other files in that folder, such as `.env`, can be uploaded if a request asks
+  for them, so check the paths.
 - **Responses are untrusted input.** An API's response reaches your agent, so be
   careful with APIs you do not control.
 
@@ -513,8 +537,9 @@ logs.
 
 ## Limits
 
-- Multipart file uploads are not supported.
-- REST APIs over HTTP only: no GraphQL, load testing or scheduled runs.
+- REST and GraphQL over HTTP only: no WebSocket, gRPC or scheduled runs.
+- References from an OpenAPI document to other files are not followed.
+- Load tests: up to 50 users and 300 seconds, from your own computer.
 - OAuth works with client credentials only.
 - YAML documents are read as YAML 1.2, so an unquoted `no` or `on` is text.
 - Whole numbers beyond 64 bits may lose precision.

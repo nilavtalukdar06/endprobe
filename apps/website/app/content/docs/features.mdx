@@ -9,11 +9,17 @@ Endprobe covers the whole life of an API test: finding the endpoints, writing th
 
 The server reads an OpenAPI 3.x or Swagger 2.0 document, in JSON or YAML, and stores its endpoints and schemas.
 
-- **Finds the document** in the places where common frameworks publish it, or at a URL you give
+- **Finds the document** in the places where common frameworks publish it, at a URL you give, or in a file in your project
 - **Searches endpoints** by method, tag or text, and shows their full schemas
 - **Reports what changed** when it reads the document again: endpoints added, removed or changed
 
 Read more in [Discovery](/docs/concepts/discovery).
+
+## Test GraphQL APIs
+
+The server can also read a GraphQL schema, send queries, and generate tests for them. It reports GraphQL errors even when the status is 200.
+
+Read more in [GraphQL](/docs/testing/graphql).
 
 ## Work with several environments
 
@@ -31,7 +37,7 @@ Read more in [Authentication](/docs/concepts/authentication).
 
 Your agent can send one request, or several at once, without a saved test. It can then check the response against the API's document, a JSON Schema, assertions or another response.
 
-Read more in [Validation](/docs/analysis/validation).
+Requests can upload files. Read more in [Validation](/docs/analysis/validation) and [Upload files](/docs/testing/writing-tests#upload-files).
 
 ## Generate tests
 
@@ -61,6 +67,12 @@ Read more in [Writing Tests](/docs/testing/writing-tests).
 Run a whole suite, one case, a workflow, or only the cases that failed last time. Long runs continue in the background, and can be followed or stopped. Every request, response and assertion is kept in the history.
 
 Read more in [Running Tests](/docs/testing/running-tests).
+
+## Measure speed under load
+
+Repeat a test case with up to 50 users at once, and get response times, throughput and errors. Set thresholds to decide what counts as a pass.
+
+Read more in [Load Testing](/docs/testing/load-testing).
 
 ## Explain failures
 
@@ -97,7 +109,7 @@ The server is one program with an embedded database. There is no account, no hos
 
 ## What it does not do
 
-There is no support for GraphQL, load testing, file uploads or scheduled runs. See [Limits](/docs/operations/limits) for the full list.
+There is no support for WebSocket, gRPC, mock servers or scheduled runs. See [Limits](/docs/operations/limits) for the full list.
 
 ## Next steps
 
