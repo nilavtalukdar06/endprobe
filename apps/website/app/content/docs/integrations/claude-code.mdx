@@ -7,25 +7,35 @@ Use **one** of the two methods below. Using both registers the same server twice
 
 ## As a plugin
 
-The plugin configures the server for you. It runs the Docker image, so [get that](/docs/installation#get-the-server) first.
-
-Inside Claude Code, started in the cloned folder:
-
-```text title="Claude Code"
-/plugin marketplace add ./
-/plugin install endprobe@endprobe
-```
-
-Or from a terminal:
+You need [Docker](https://www.docker.com), and it must be running. In a terminal:
 
 ```sh
-claude plugin marketplace add ./
+claude plugin marketplace add nilavtalukdar06/endprobe
 claude plugin install endprobe@endprobe
 ```
 
-From another folder, give the path of the clone in place of `./`. Restart Claude Code, or run `/reload-plugins`, then check the connection with `/mcp`.
+Or inside Claude Code:
 
-Type `/endprobe` to start, with or without a request, such as `/endprobe test my orders API`. The menu shows it as `/endprobe:endprobe`, because Claude Code puts the plugin's name in front.
+```text title="Claude Code"
+/plugin marketplace add nilavtalukdar06/endprobe
+/plugin install endprobe@endprobe
+```
+
+Restart Claude Code, or run `/reload-plugins`, then check the connection with `/mcp`. The first start downloads the image, about 80 MB. If your client gives up waiting, run `docker pull nilavtalukdar1/endprobe` once and reconnect.
+
+The plugin adds:
+
+- **The server**, which can read the files of the project you are in, but not change them
+- **[Commands](/docs/integrations/commands)**, such as `/endprobe:test`. Type `/endprobe` to start
+- **The `api-tester` agent**, which runs a whole test session and returns a report
+
+To update it:
+
+```sh
+claude plugin marketplace update endprobe
+claude plugin update endprobe@endprobe
+docker pull nilavtalukdar1/endprobe
+```
 
 To remove it:
 
@@ -59,7 +69,7 @@ Check the result with `claude mcp list`, and remove it with `claude mcp remove e
 
 ## Share it with a team
 
-To offer the server to everyone who works on a repository, commit a `.mcp.json` file at its root. Claude Code asks each person to approve it. Each person also needs the image.
+To offer the server to everyone who works on a repository, commit a `.mcp.json` file at its root. Claude Code asks each person to approve it. Each person also needs Docker.
 
 ```json title=".mcp.json"
 {
@@ -95,4 +105,4 @@ Allow read-only tools first. The [tools page](/tools) marks what each one can do
 
 ## Files in your project
 
-To read an OpenAPI document from your project or upload files from it, the server needs access to the folder. See [Files](/docs/operations/configuration#files).
+The plugin gives the server read-only access to the current project. If you added the server yourself, see [Files](/docs/operations/configuration#files).

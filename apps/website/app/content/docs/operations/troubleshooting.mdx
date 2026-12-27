@@ -7,7 +7,9 @@ description: Common problems and how to solve them
 
 ### The server fails to connect
 
-Check that Docker is running. Then run the command yourself. It should wait for input without errors:
+Check that Docker is running. If you have just installed Endprobe, the image may still have been downloading when your client gave up. Run `docker pull nilavtalukdar1/endprobe`, then reconnect.
+
+If that does not help, run the command yourself. It should wait for input without errors:
 
 ```sh
 docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
@@ -15,9 +17,9 @@ docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data
 
 The server writes errors to standard error, which most clients keep in their MCP logs.
 
-### No such image: nilavtalukdar1/endprobe
+### The image cannot be downloaded
 
-Download it:
+Try it yourself, to see the reason:
 
 ```sh
 docker pull nilavtalukdar1/endprobe:latest
@@ -41,7 +43,7 @@ Inside a container, `localhost` is the container. Use `host.docker.internal` in 
 
 ### host.docker.internal fails on Linux
 
-The API must listen on an address other than `127.0.0.1`, such as `0.0.0.0`. Otherwise, use the [native binary](/docs/installation#get-the-server).
+The API must listen on an address other than `127.0.0.1`, such as `0.0.0.0`. Otherwise, use the [native binary](/docs/installation#native-program).
 
 ## Files
 

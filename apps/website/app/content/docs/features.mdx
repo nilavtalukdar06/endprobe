@@ -5,6 +5,12 @@ description: Everything the server can do, and where to read more
 
 Endprobe covers the whole life of an API test: finding the endpoints, writing the tests, running them, explaining what failed and noticing when something changes. Your agent uses these features through [tools](/tools), so you ask for them in plain words.
 
+## Start with a command
+
+Commands such as `/endprobe:test` and `/endprobe:debug` start common jobs with instructions written for them. In Claude Code, a testing agent can run a whole session on its own.
+
+Read more in [Commands & Skills](/docs/integrations/commands).
+
 ## Discover your API
 
 The server reads an OpenAPI 3.x or Swagger 2.0 document, in JSON or YAML, and stores its endpoints and schemas.
@@ -105,7 +111,7 @@ Read more in [Security](/docs/operations/security).
 
 ## Run locally, with your client
 
-The server is one program with an embedded database. There is no account, no hosted service and no open port. It works with [Claude Code](/docs/integrations/claude-code) and [Codex](/docs/integrations/codex) through plugins, and with [other MCP clients](/docs/integrations/other-clients) that can start a local server.
+The server is one program with an embedded database. There is no account, no hosted service and no open port. It works with [Claude Code](/docs/integrations/claude-code) and [Codex](/docs/integrations/codex) through plugins, and with [many other clients](/docs/integrations/overview).
 
 ## What it does not do
 

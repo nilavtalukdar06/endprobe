@@ -27,7 +27,7 @@ Stored credentials are sent only to the environment's own server, and requests d
 
 ## Files stay in your project
 
-The server reads files from [one folder](/docs/operations/configuration#files) only, and never its own database or key. Any other file in that folder can be uploaded if a request asks for it, including one like `.env`. Check the paths in a request before you approve it.
+The server reads files from [one folder](/docs/operations/configuration#files) only, and never its own database or key. The Claude Code plugin and the Gemini CLI extension give it read-only access to the project you are in. Any other file in that folder can be uploaded if a request asks for it, including one like `.env`. Check the paths in a request before you approve it.
 
 ## Responses are untrusted input
 
