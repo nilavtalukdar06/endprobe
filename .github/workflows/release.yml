@@ -1,0 +1,114 @@
+name: Release
+
+# A v* tag builds the programs and makes a draft release to review and publish.
+# A pull request that changes the packaging builds the same files as a test.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - integrations/claude-desktop/**
+      - install.sh
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the tag with the server's version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' apps/server/Cargo.toml | head -1)
+          test "$GITHUB_REF_NAME" = "v$version"
+
+  build:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Pack
+        run: |
+          mkdir dist
+          cp LICENSE "target/${{ matrix.target }}/release/"
+          cd "target/${{ matrix.target }}/release"
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "$GITHUB_WORKSPACE/dist/endprobe-${{ matrix.target }}.zip" endprobe.exe LICENSE
+          else
+            tar -czf "$GITHUB_WORKSPACE/dist/endprobe-${{ matrix.target }}.tar.gz" endprobe LICENSE
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: endprobe-${{ matrix.target }}
+          path: dist/*
+
+  bundle:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Make the Claude Desktop extension
+        run: |
+          mkdir -p bundle/server arm intel
+          cp integrations/claude-desktop/manifest.json integrations/claude-desktop/icon.png LICENSE bundle/
+          tar -xzf dist/endprobe-aarch64-apple-darwin.tar.gz -C arm endprobe
+          tar -xzf dist/endprobe-x86_64-apple-darwin.tar.gz -C intel endprobe
+          lipo -create arm/endprobe intel/endprobe -output bundle/server/endprobe
+          codesign --force --sign - bundle/server/endprobe
+          unzip -p dist/endprobe-x86_64-pc-windows-msvc.zip endprobe.exe > bundle/server/endprobe.exe
+          npx --yes @anthropic-ai/mcpb@2.1.2 pack bundle dist/endprobe.mcpb
+          bundle/server/endprobe --version
+      - name: Write the checksums
+        run: cd dist && shasum -a 256 endprobe* > checksums.txt && cat checksums.txt
+      - name: Try the install script
+        run: |
+          ENDPROBE_DOWNLOAD_URL="file://$PWD/dist" ENDPROBE_INSTALL_DIR="$PWD/installed" sh install.sh
+          installed/endprobe --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: dist/*
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --draft --generate-notes --verify-tag --title "Endprobe ${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

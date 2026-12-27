@@ -1,0 +1,20 @@
+{
+  "name": "endprobe",
+  "displayName": "Endprobe",
+  "version": "0.2.0",
+  "description": "Discover, test, load test and analyze REST and GraphQL APIs",
+  "author": {
+    "name": "nilavtalukdar06"
+  },
+  "homepage": "https://github.com/nilavtalukdar06/endprobe",
+  "repository": "https://github.com/nilavtalukdar06/endprobe",
+  "license": "MIT",
+  "keywords": [
+    "api",
+    "testing",
+    "openapi",
+    "graphql"
+  ],
+  "skills": "skills",
+  "mcpServers": "./.mcp.cursor.json"
+}

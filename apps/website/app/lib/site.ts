@@ -1,3 +1,5 @@
+import links from "./integrations.json";
+
 declare const __SERVER_VERSION__: string;
 
 const repo = "https://github.com/nilavtalukdar06/endprobe";
@@ -13,5 +15,4 @@ export const site = {
   mcp: "https://modelcontextprotocol.io",
 };
 
-export const dockerRun =
-  "docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe";
+export const dockerRun = links.docker;

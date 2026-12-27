@@ -30,7 +30,7 @@ With Docker and Claude Code:
 
 ```sh
 docker pull nilavtalukdar1/endprobe:latest
-claude mcp add --scope user endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
+claude mcp add --scope user endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 Then ask your agent:
@@ -228,7 +228,7 @@ claude plugin marketplace remove endprobe
 With Docker:
 
 ```sh
-claude mcp add --scope user endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
+claude mcp add --scope user endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 With a native binary:
@@ -256,7 +256,6 @@ needs the image.
         "run",
         "-i",
         "--rm",
-        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
         "endprobe-data:/data",
@@ -310,7 +309,7 @@ codex plugin marketplace remove endprobe
 With Docker:
 
 ```sh
-codex mcp add endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
+codex mcp add endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 With a native binary:
@@ -326,7 +325,7 @@ raise the timeouts:
 [mcp_servers.endprobe]
 command = "docker"
 args = [
-  "run", "-i", "--rm", "--pull=never",
+  "run", "-i", "--rm",
   "--add-host=host.docker.internal:host-gateway",
   "-v", "endprobe-data:/data",
   "nilavtalukdar1/endprobe",
@@ -356,7 +355,6 @@ Any client that starts stdio servers will work. Most use this form:
         "run",
         "-i",
         "--rm",
-        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
         "endprobe-data:/data",
@@ -375,7 +373,6 @@ The Docker options matter:
 | ---------------------------------------------- | --------------------------------------------------------------------------- |
 | `-i`                                           | Required. The client talks to the server over standard input                |
 | `--rm`                                         | Removes the container when the client disconnects                           |
-| `--pull=never`                                 | Uses only the image on your computer, so it changes only when you update it |
 | `--add-host=host.docker.internal:host-gateway` | Lets the server reach your computer on Linux                                |
 | `-v endprobe-data:/data`                       | Keeps your data. Without it, everything is lost on disconnect               |
 
@@ -496,7 +493,7 @@ sees no files until you mount your project at `/workspace`. In your project's
 folder:
 
 ```sh
-claude mcp add endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
+claude mcp add endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
 ```
 
 This keeps the folder you ran it in, so leave out `--scope user` and run it once in
