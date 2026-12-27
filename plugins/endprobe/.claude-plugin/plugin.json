@@ -1,5 +1,5 @@
 {
-  "name": "api-testing",
+  "name": "endprobe",
   "version": "0.2.0",
   "description": "Discover, test and analyze backend APIs from their OpenAPI documents",
   "author": { "name": "nilavtalukdar06" },

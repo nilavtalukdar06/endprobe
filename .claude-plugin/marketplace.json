@@ -1,11 +1,12 @@
 {
-  "name": "api-testing-mcp",
+  "name": "endprobe",
   "description": "Discover, test and analyze backend APIs from their OpenAPI documents",
   "owner": { "name": "nilavtalukdar06" },
+  "renames": { "api-testing": "endprobe" },
   "plugins": [
     {
-      "name": "api-testing",
-      "source": "./plugins/api-testing",
+      "name": "endprobe",
+      "source": "./plugins/endprobe",
       "description": "Discover, test and analyze backend APIs from their OpenAPI documents"
     }
   ]

@@ -3,11 +3,11 @@ title: Configuration
 description: Three environment variables, all optional
 ---
 
-| Variable                     | Purpose                                             | Default                                                                                                                                                          |
-| ---------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_TESTING_MCP_DATA_DIR`   | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
-| `API_TESTING_MCP_FILES_DIR`  | Folder that spec files and uploads may be read from | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
-| `API_TESTING_MCP_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
+| Variable              | Purpose                                             | Default                                                                                                                                                          |
+| --------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENDPROBE_DATA_DIR`   | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
+| `ENDPROBE_FILES_DIR`  | Folder that spec files and uploads may be read from | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
+| `ENDPROBE_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
 
 ## With a native binary
 
@@ -15,14 +15,14 @@ description: Three environment variables, all optional
 <Variant of="claude">
 
 ```sh
-claude mcp add --scope user api-testing --env API_TESTING_MCP_DATA_DIR="$HOME/.api-testing-mcp" -- /absolute/path/to/api-testing-mcp
+claude mcp add --scope user endprobe --env ENDPROBE_DATA_DIR="$HOME/.endprobe" -- /absolute/path/to/endprobe
 ```
 
 </Variant>
 <Variant of="codex">
 
 ```sh
-codex mcp add api-testing --env API_TESTING_MCP_DATA_DIR="$HOME/.api-testing-mcp" -- /absolute/path/to/api-testing-mcp
+codex mcp add endprobe --env ENDPROBE_DATA_DIR="$HOME/.endprobe" -- /absolute/path/to/endprobe
 ```
 
 </Variant>
@@ -30,19 +30,19 @@ codex mcp add api-testing --env API_TESTING_MCP_DATA_DIR="$HOME/.api-testing-mcp
 
 ## With Docker
 
-Add `-e API_TESTING_MCP_SECRET_KEY` before the image name to pass the variable through from your client's environment:
+Add `-e ENDPROBE_SECRET_KEY` before the image name to pass the variable through from your client's environment:
 
 ```sh
-docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data -e API_TESTING_MCP_SECRET_KEY nilavtalukdar1/endprobe
+docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -e ENDPROBE_SECRET_KEY nilavtalukdar1/endprobe
 ```
 
-The data folder inside the container is always `/data`. To choose where it is kept, change the left side of `-v api-testing-data:/data`.
+The data folder inside the container is always `/data`. To choose where it is kept, change the left side of `-v endprobe-data:/data`.
 
 ## Files
 
 The server can read files from **one folder** only: OpenAPI documents, saved GraphQL schemas and files to upload. Paths are relative to that folder, and nothing outside it can be read.
 
-With a native binary, it is the folder your client starts the server in, which is usually your project. If that is your home folder or the root of the disk, set `API_TESTING_MCP_FILES_DIR`.
+With a native binary, it is the folder your client starts the server in, which is usually your project. If that is your home folder or the root of the disk, set `ENDPROBE_FILES_DIR`.
 
 With Docker, a container sees none of your files until you mount them at `/workspace`. In your project's folder, run:
 
@@ -50,14 +50,14 @@ With Docker, a container sees none of your files until you mount them at `/works
 <Variant of="claude">
 
 ```sh
-claude mcp add api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
+claude mcp add endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
 ```
 
 </Variant>
 <Variant of="codex">
 
 ```sh
-codex mcp add api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
+codex mcp add endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
 ```
 
 </Variant>

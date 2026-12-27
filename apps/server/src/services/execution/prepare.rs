@@ -187,7 +187,7 @@ pub fn prepare_request(
         apply_auth(db, environment, &variables, &mut prepared)?;
     }
     if !prepared.has_header("User-Agent") {
-        prepared.set_header("User-Agent", "api-testing-mcp".into());
+        prepared.set_header("User-Agent", "endprobe".into());
     }
     prepared.content = encode_body(&mut prepared)?;
     Ok(prepared)

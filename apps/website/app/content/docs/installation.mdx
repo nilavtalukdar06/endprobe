@@ -47,7 +47,7 @@ docker build -t nilavtalukdar1/endprobe .
 cargo build --release
 ```
 
-The program is `target/release/api-testing-mcp`. It keeps its data in the root of the repository it was built from. If you move or copy the program, set [`API_TESTING_MCP_DATA_DIR`](/docs/operations/configuration) so that the data has a fixed home.
+The program is `target/release/endprobe`. It keeps its data in the root of the repository it was built from. If you move or copy the program, set [`ENDPROBE_DATA_DIR`](/docs/operations/configuration) so that the data has a fixed home.
 
 The native build is tested on macOS and Linux, not on Windows.
 
@@ -104,3 +104,27 @@ cargo build --release
 </Variants>
 
 Your data is kept, and the database is upgraded if needed. The server makes a copy of the database before an upgrade.
+
+## Moving from api-testing
+
+The server and plugin were called `api-testing` before version 0.2.0, and kept their data in a Docker volume called `api-testing-data`. To move:
+
+1. Close your MCP clients and [get the new image](#get-the-server).
+2. Copy your data. The old volume is not changed:
+
+```sh
+docker run --rm --entrypoint cp -v api-testing-data:/old:ro -v endprobe-data:/data nilavtalukdar1/endprobe -a /old/. /data/
+```
+
+3. Remove the old installation. For the Claude Code plugin:
+
+```sh
+claude plugin uninstall api-testing@api-testing-mcp
+claude plugin marketplace remove api-testing-mcp
+```
+
+If you added the server yourself, use `claude mcp remove api-testing` or `codex mcp remove api-testing`.
+
+4. Install `endprobe` in [your client](/docs/integrations/claude-code), and rename the tools in your permission settings.
+
+The settings variables now start with `ENDPROBE_`. The old names, which start with `API_TESTING_MCP_`, still work.

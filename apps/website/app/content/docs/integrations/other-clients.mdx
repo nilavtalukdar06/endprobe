@@ -12,7 +12,7 @@ Most clients use this form:
 ```json
 {
   "mcpServers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
@@ -21,7 +21,7 @@ Most clients use this form:
         "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }
@@ -41,7 +41,7 @@ Each option matters:
 | `--rm`                                         | Removes the container when the client disconnects             |
 | `--pull=never`                                 | Uses only the image on your computer, until you update it     |
 | `--add-host=host.docker.internal:host-gateway` | Lets the server reach your computer on Linux                  |
-| `-v api-testing-data:/data`                    | Keeps your data. Without it, everything is lost on disconnect |
+| `-v endprobe-data:/data`                       | Keeps your data. Without it, everything is lost on disconnect |
 
 ## Several clients at once
 

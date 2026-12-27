@@ -258,7 +258,7 @@ list it in `MIGRATIONS` in `src/db.rs`, and update `src/models.rs` and
 ## Releasing
 
 1. Set the new version in `apps/server/Cargo.toml` and in both `plugin.json`
-   files under `plugins/api-testing/`.
+   files under `plugins/endprobe/`.
 2. Run the server and website checks above, and `docker build -t nilavtalukdar1/endprobe .`
 3. Commit, tag and push.
 4. Publish the image to Docker Hub, for both processor types:

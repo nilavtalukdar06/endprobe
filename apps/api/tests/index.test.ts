@@ -4,7 +4,7 @@ import app from "../src/index";
 test("GET / names the service", async () => {
   const response = await app.request("/");
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ name: "api-testing-mcp" });
+  expect(await response.json()).toEqual({ name: "endprobe" });
 });
 
 test("GET /health reports ok", async () => {

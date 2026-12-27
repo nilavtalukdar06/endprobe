@@ -6,13 +6,14 @@ mod schemas;
 mod security;
 mod server;
 mod services;
+mod settings;
 mod tools;
 
 use error::Result;
 
 fn main() {
     if let Err(error) = start() {
-        eprintln!("api-testing-mcp could not start: {error}");
+        eprintln!("endprobe could not start: {error}");
         std::process::exit(1);
     }
     std::process::exit(0);

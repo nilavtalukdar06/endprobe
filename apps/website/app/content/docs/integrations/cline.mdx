@@ -12,7 +12,7 @@ In the editor, open the Cline panel, select **MCP Servers**, then **Configure** 
 ```json title="cline_mcp_settings.json"
 {
   "mcpServers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
@@ -21,7 +21,7 @@ In the editor, open the Cline panel, select **MCP Servers**, then **Configure** 
         "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }

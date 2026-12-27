@@ -17,7 +17,8 @@ cases, runs them, explains the failures and compares runs to find regressions.
 It is a free, open source, single Rust program with an embedded SQLite database. It works with
 Claude Code, Codex and any other MCP client that can start a local server.
 
-In MCP clients, the server and plugin are listed as `api-testing`.
+In MCP clients, the server and plugin are listed as `endprobe`. If you installed
+it as `api-testing`, see [Moving from api-testing](#moving-from-api-testing).
 
 > [!WARNING]
 > Tests send real requests, including `POST`, `PUT` and `DELETE`. Point it at a
@@ -29,7 +30,7 @@ With Docker and Claude Code:
 
 ```sh
 docker pull nilavtalukdar1/endprobe:latest
-claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
+claude mcp add --scope user endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 Then ask your agent:
@@ -132,9 +133,9 @@ docker build -t nilavtalukdar1/endprobe .
 cargo build --release
 ```
 
-The program is `target/release/api-testing-mcp`. It keeps its data in the
+The program is `target/release/endprobe`. It keeps its data in the
 root of the repository it was built from. If you move or copy the program, set
-[`API_TESTING_MCP_DATA_DIR`](#configuration) so that the data has a fixed home.
+[`ENDPROBE_DATA_DIR`](#configuration) so that the data has a fixed home.
 The native build is tested on macOS and Linux, not on Windows.
 
 ### Updating
@@ -157,6 +158,34 @@ If you use a plugin, run `git pull` in the cloned folder too.
 Then restart your MCP client. Your data is kept, and the database is upgraded if
 needed.
 
+### Moving from api-testing
+
+The server and plugin were called `api-testing` before version 0.2.0, and kept
+their data in a Docker volume called `api-testing-data`. To move:
+
+1. Close your MCP clients and get the new image, as above.
+2. Copy your data. The old volume is not changed:
+
+   ```sh
+   docker run --rm --entrypoint cp -v api-testing-data:/old:ro -v endprobe-data:/data nilavtalukdar1/endprobe -a /old/. /data/
+   ```
+
+3. Remove the old installation. For the Claude Code plugin:
+
+   ```sh
+   claude plugin uninstall api-testing@api-testing-mcp
+   claude plugin marketplace remove api-testing-mcp
+   ```
+
+   If you added the server yourself, use `claude mcp remove api-testing` or
+   `codex mcp remove api-testing`.
+
+4. Install `endprobe` as shown below, and rename the tools in your permission
+   settings.
+
+The settings variables now start with `ENDPROBE_`. The old names, which start with
+`API_TESTING_MCP_`, still work.
+
 ## Claude Code
 
 Use **one** of the two methods below. Using both registers the same server twice.
@@ -170,24 +199,28 @@ Inside Claude Code, started in the cloned folder:
 
 ```
 /plugin marketplace add ./
-/plugin install api-testing@api-testing-mcp
+/plugin install endprobe@endprobe
 ```
 
 Or from a terminal:
 
 ```sh
 claude plugin marketplace add ./
-claude plugin install api-testing@api-testing-mcp
+claude plugin install endprobe@endprobe
 ```
 
 From another folder, give the path of the clone in place of `./`. Restart Claude
 Code, or run `/reload-plugins`, then check the connection with `/mcp`.
 
+Type `/endprobe` to start, with or without a request, such as
+`/endprobe test my orders API`. The menu shows it as `/endprobe:endprobe`, because
+Claude Code puts the plugin's name in front.
+
 To remove it:
 
 ```sh
-claude plugin uninstall api-testing@api-testing-mcp
-claude plugin marketplace remove api-testing-mcp
+claude plugin uninstall endprobe@endprobe
+claude plugin marketplace remove endprobe
 ```
 
 ### As an MCP server
@@ -195,18 +228,18 @@ claude plugin marketplace remove api-testing-mcp
 With Docker:
 
 ```sh
-claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
+claude mcp add --scope user endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 With a native binary:
 
 ```sh
-claude mcp add --scope user api-testing -- /absolute/path/to/api-testing-mcp
+claude mcp add --scope user endprobe -- /absolute/path/to/endprobe
 ```
 
 `--scope user` makes the server available in all your projects. Leave it out to
 add it to the current project for yourself only. Check the result with
-`claude mcp list`, and remove it with `claude mcp remove api-testing`.
+`claude mcp list`, and remove it with `claude mcp remove endprobe`.
 
 ### Sharing with a team
 
@@ -217,7 +250,7 @@ needs the image.
 ```json
 {
   "mcpServers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
@@ -226,7 +259,7 @@ needs the image.
         "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }
@@ -240,10 +273,10 @@ Claude Code asks before it calls a tool. To allow tools in advance, add them to
 `permissions.allow` in your settings. Their names depend on how you installed the
 server:
 
-| Installed as | Tool name                                        |
-| ------------ | ------------------------------------------------ |
-| Plugin       | `mcp__plugin_api-testing_api-testing__list_apis` |
-| MCP server   | `mcp__api-testing__list_apis`                    |
+| Installed as | Tool name                                  |
+| ------------ | ------------------------------------------ |
+| Plugin       | `mcp__plugin_endprobe_endprobe__list_apis` |
+| MCP server   | `mcp__endprobe__list_apis`                 |
 
 Allow read-only tools first. Tools that run requests can change data in your API.
 
@@ -258,7 +291,7 @@ The plugin configures the server for you. It runs the Docker image, so
 
 ```sh
 codex plugin marketplace add ./
-codex plugin add api-testing@api-testing-mcp
+codex plugin add endprobe@endprobe
 ```
 
 These commands were checked with Codex CLI 0.170.0. If your version has no
@@ -268,8 +301,8 @@ app.
 To remove it:
 
 ```sh
-codex plugin remove api-testing@api-testing-mcp
-codex plugin marketplace remove api-testing-mcp
+codex plugin remove endprobe@endprobe
+codex plugin marketplace remove endprobe
 ```
 
 ### As an MCP server
@@ -277,25 +310,25 @@ codex plugin marketplace remove api-testing-mcp
 With Docker:
 
 ```sh
-codex mcp add api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
+codex mcp add endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 With a native binary:
 
 ```sh
-codex mcp add api-testing -- /absolute/path/to/api-testing-mcp
+codex mcp add endprobe -- /absolute/path/to/endprobe
 ```
 
 Codex saves this in `~/.codex/config.toml`. You can write it there yourself and
 raise the timeouts:
 
 ```toml
-[mcp_servers.api-testing]
+[mcp_servers.endprobe]
 command = "docker"
 args = [
   "run", "-i", "--rm", "--pull=never",
   "--add-host=host.docker.internal:host-gateway",
-  "-v", "api-testing-data:/data",
+  "-v", "endprobe-data:/data",
   "nilavtalukdar1/endprobe",
 ]
 startup_timeout_sec = 60
@@ -308,7 +341,7 @@ the background. Raise `tool_timeout_sec` if you ask for a longer
 `wait_seconds`, which can be up to 300.
 
 Check the result with `codex mcp list`, or `/mcp` in the Codex terminal. Remove it
-with `codex mcp remove api-testing`.
+with `codex mcp remove endprobe`.
 
 ## Other MCP clients
 
@@ -317,7 +350,7 @@ Any client that starts stdio servers will work. Most use this form:
 ```json
 {
   "mcpServers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
@@ -326,7 +359,7 @@ Any client that starts stdio servers will work. Most use this form:
         "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }
@@ -344,7 +377,7 @@ The Docker options matter:
 | `--rm`                                         | Removes the container when the client disconnects                           |
 | `--pull=never`                                 | Uses only the image on your computer, so it changes only when you update it |
 | `--add-host=host.docker.internal:host-gateway` | Lets the server reach your computer on Linux                                |
-| `-v api-testing-data:/data`                    | Keeps your data. Without it, everything is lost on disconnect               |
+| `-v endprobe-data:/data`                       | Keeps your data. Without it, everything is lost on disconnect               |
 
 ## Quick start
 
@@ -436,23 +469,23 @@ Your MCP client shows each tool's description and parameters.
 
 ## Configuration
 
-| Variable                     | Purpose                                             | Default                                                                                                                                                          |
-| ---------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_TESTING_MCP_DATA_DIR`   | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
-| `API_TESTING_MCP_FILES_DIR`  | Folder that spec files and uploads may be read from | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
-| `API_TESTING_MCP_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
+| Variable              | Purpose                                             | Default                                                                                                                                                          |
+| --------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENDPROBE_DATA_DIR`   | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
+| `ENDPROBE_FILES_DIR`  | Folder that spec files and uploads may be read from | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
+| `ENDPROBE_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
 
 Set variables for a native binary like this:
 
 ```sh
-claude mcp add --scope user api-testing --env API_TESTING_MCP_DATA_DIR="$HOME/.api-testing-mcp" -- /absolute/path/to/api-testing-mcp
+claude mcp add --scope user endprobe --env ENDPROBE_DATA_DIR="$HOME/.endprobe" -- /absolute/path/to/endprobe
 ```
 
 ```sh
-codex mcp add api-testing --env API_TESTING_MCP_DATA_DIR="$HOME/.api-testing-mcp" -- /absolute/path/to/api-testing-mcp
+codex mcp add endprobe --env ENDPROBE_DATA_DIR="$HOME/.endprobe" -- /absolute/path/to/endprobe
 ```
 
-With Docker, add `-e API_TESTING_MCP_SECRET_KEY` before the image name to pass the
+With Docker, add `-e ENDPROBE_SECRET_KEY` before the image name to pass the
 variable through from your client's environment.
 
 ### Files
@@ -463,7 +496,7 @@ sees no files until you mount your project at `/workspace`. In your project's
 folder:
 
 ```sh
-claude mcp add api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
+claude mcp add endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
 ```
 
 This keeps the folder you ran it in, so leave out `--scope user` and run it once in
@@ -484,15 +517,15 @@ The server creates and upgrades the database when it starts, so an upgrade needs
 no extra step. To upgrade only, start the image without `-i`:
 
 ```sh
-docker run --rm -v api-testing-data:/data nilavtalukdar1/endprobe
+docker run --rm -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 To copy the data out of the Docker volume, for a backup or to read a report:
 
 ```sh
-docker create --name api-testing-backup -v api-testing-data:/data nilavtalukdar1/endprobe
-docker cp api-testing-backup:/data ./api-testing-backup
-docker rm api-testing-backup
+docker create --name endprobe-backup -v endprobe-data:/data nilavtalukdar1/endprobe
+docker cp endprobe-backup:/data ./endprobe-backup
+docker rm endprobe-backup
 ```
 
 The copy includes the encryption key, so store it as carefully as a password.
@@ -507,7 +540,7 @@ Without `.secret.key`, stored secrets cannot be read.
   tools, and masked in stored requests and responses.
 - **The key sits next to the database** by default. Anyone who can read the data
   folder can decrypt the secrets. To keep them apart, supply the key in
-  `API_TESTING_MCP_SECRET_KEY`.
+  `ENDPROBE_SECRET_KEY`.
 - **Credentials stay on their server.** Stored credentials are sent only to the
   environment's own server, and requests do not follow redirects.
 - **Files are read from one folder only**, and never the server's own database or
@@ -527,7 +560,7 @@ not in a public issue.
 | "No such image: nilavtalukdar1/endprobe"                      | [Download the image](#docker-image).                                                                                        |
 | Requests to `localhost` fail under Docker                     | Inside a container, `localhost` is the container. Use `host.docker.internal`                                                |
 | `host.docker.internal` fails on Linux                         | The API must listen on an address other than `127.0.0.1`                                                                    |
-| Data disappears between sessions                              | Add `-v api-testing-data:/data`                                                                                             |
+| Data disappears between sessions                              | Add `-v endprobe-data:/data`                                                                                                |
 | "Permission denied" with a folder mounted at `/data` on Linux | Add `--user "$(id -u):$(id -g)"`                                                                                            |
 | "This value was stored with a different encryption key"       | Restore the original `.secret.key`, or set the credentials and secrets again                                                |
 | Windows cannot run the image                                  | Switch Docker Desktop to Linux containers                                                                                   |

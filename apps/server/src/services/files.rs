@@ -4,9 +4,10 @@ use std::path::{Path, PathBuf};
 
 use crate::compat::quoted;
 use crate::error::Result;
+use crate::settings::setting;
 use crate::{bail, tool_error};
 
-const VARIABLE: &str = "API_TESTING_MCP_FILES_DIR";
+const VARIABLE: &str = "ENDPROBE_FILES_DIR";
 
 #[derive(Debug)]
 pub struct UserFile {
@@ -16,7 +17,7 @@ pub struct UserFile {
 }
 
 fn root() -> Result<PathBuf> {
-    if let Some(dir) = std::env::var_os(VARIABLE).filter(|dir| !dir.is_empty()) {
+    if let Some(dir) = setting(VARIABLE) {
         return PathBuf::from(&dir).canonicalize().map_err(|_| {
             tool_error!(
                 "The files folder {} does not exist. With Docker, mount your project there, for \
