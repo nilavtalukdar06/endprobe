@@ -2,13 +2,16 @@ use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::context::EndpointContext;
-use super::sampling::{Schema, declared_value, flatten, property, required, sample, schema_type};
+use super::sampling::{
+    Schema, declared_value, flatten, is_file, property, required, sample, schema_type,
+};
 use crate::compat::{quote, text, truthy};
 use crate::models::{Level, Operator, Phase, TestType};
 use crate::schemas::{AssertionSpec, Params, RequestTemplate, StepSpec, TestCaseSpec};
+use crate::services::execution::multipart::{FILE, is_multipart};
 
 pub static PATH_PARAMETER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{([^{}]+)\}").unwrap());
 static LOGIN_PATH: LazyLock<Regex> = LazyLock::new(|| {
@@ -37,6 +40,22 @@ pub fn placeholder(name: &str) -> String {
     format!("{{{{{}}}}}", variable_name(name))
 }
 
+fn is_form_type(kind: &str) -> bool {
+    kind.contains("x-www-form-urlencoded") || is_multipart(kind)
+}
+
+fn add_files(body: &mut Value, schema: &Schema) {
+    let file = json!({FILE: {"filename": "sample.txt", "content": "sample"}});
+    for (name, value) in body.as_object_mut().into_iter().flatten() {
+        let property = property(schema, name);
+        if is_file(&property) {
+            *value = file.clone();
+        } else if is_file(&flatten(property.get("items").unwrap_or(&Value::Null))) {
+            *value = json!([file]);
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Baseline<'a> {
     pub context: &'a EndpointContext,
@@ -50,7 +69,7 @@ pub struct Baseline<'a> {
 impl Baseline<'_> {
     pub fn is_form(&self) -> bool {
         let content_type = self.headers.get("Content-Type").and_then(Value::as_str);
-        content_type.is_some_and(|kind| kind.contains("x-www-form-urlencoded"))
+        content_type.is_some_and(is_form_type)
     }
 
     pub fn is_login(&self) -> bool {
@@ -121,10 +140,14 @@ pub fn build_baseline(context: &EndpointContext) -> Baseline<'_> {
     if let Some(content) = context.body_content() {
         let json = content.get_key_value("application/json");
         if let Some((media, schema)) = json.or_else(|| content.iter().next()) {
-            let is_form = media.contains("x-www-form-urlencoded");
+            let is_form = is_form_type(media);
             if media.contains("json") || is_form {
                 baseline.body = sample(schema);
-                baseline.body_schema = Some(flatten(schema));
+                let flat = flatten(schema);
+                if is_multipart(media) {
+                    add_files(&mut baseline.body, &flat);
+                }
+                baseline.body_schema = Some(flat);
             }
             if is_form {
                 baseline

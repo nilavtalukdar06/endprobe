@@ -13,6 +13,7 @@ pub struct Request {
     pub query: Vec<(String, String)>,
     pub headers: Map<String, Value>,
     pub body: String,
+    pub raw: Vec<u8>,
 }
 
 impl Request {
@@ -62,7 +63,8 @@ impl Request {
             path: path.to_string(),
             query: pairs(query),
             headers,
-            body: String::from_utf8(body).unwrap(),
+            body: String::from_utf8_lossy(&body).into_owned(),
+            raw: body,
         })
     }
 }

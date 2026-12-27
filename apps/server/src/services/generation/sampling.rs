@@ -127,6 +127,11 @@ pub fn declared_value(schema: &Schema) -> Option<&Value> {
     })
 }
 
+pub fn is_file(schema: &Schema) -> bool {
+    let is = |key: &str, wanted: &str| schema.get(key).is_some_and(|value| value == wanted);
+    is("type", "file") || is("format", "binary") || schema.contains_key("contentMediaType")
+}
+
 pub fn string_of_length(length: u64) -> String {
     "a".repeat(length as usize)
 }

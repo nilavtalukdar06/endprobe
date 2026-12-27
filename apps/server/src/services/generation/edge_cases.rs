@@ -5,8 +5,8 @@ use super::builder::{
 };
 use super::context::EndpointContext;
 use super::sampling::{
-    MAX_GENERATED_LENGTH, Schema, add, bounds, flatten, is_nullable, property, required, sample,
-    schema_type, smallest_step, string_of_length, subtract,
+    MAX_GENERATED_LENGTH, Schema, add, bounds, flatten, is_file, is_nullable, property, required,
+    sample, schema_type, smallest_step, string_of_length, subtract,
 };
 use crate::compat::{text, truthy};
 use crate::models::{Level, TestType};
@@ -287,7 +287,8 @@ fn body_cases(cases: &mut Cases<'_>, schema: &Schema) {
             );
         }
     }
-    for (name, declared) in &properties {
+    let is_upload = |declared: &Schema| is_form && is_file(declared);
+    for (name, declared) in properties.iter().filter(|(_, d)| !is_upload(d)) {
         for variant in variants(declared, !is_form) {
             if variant.accepted && is_login && is_credential(name) {
                 continue;
