@@ -4,3 +4,4 @@
 !apps/server/Cargo.toml
 !apps/server/migrations
 !apps/server/src
+!plugins/endprobe/skills

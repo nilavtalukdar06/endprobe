@@ -2,6 +2,7 @@ FROM rust:1.100-slim-trixie AS build
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY apps/server ./apps/server
+COPY plugins/endprobe/skills ./plugins/endprobe/skills
 RUN cargo build --release --locked && strip target/release/endprobe
 
 FROM debian:trixie-slim

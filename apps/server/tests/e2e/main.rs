@@ -1,6 +1,7 @@
 mod analysis;
 mod discovery;
 mod export;
+mod extras;
 mod generation;
 mod graphql;
 mod lifecycle;
