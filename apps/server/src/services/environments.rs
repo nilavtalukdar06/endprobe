@@ -222,6 +222,13 @@ pub fn delete_environment(db: &Connection, api_id: Id, environment_id: Id) -> Re
     if running > 0 {
         bail!("A test execution is still running on this environment");
     }
+    let loaded = number(
+        "SELECT count(*) FROM load_tests
+         WHERE environment_id = ? AND status IN ('pending', 'running')",
+    )?;
+    if loaded > 0 {
+        bail!("A load test is still running on this environment");
+    }
     let also_deleted = [
         (
             "variables",
@@ -237,6 +244,10 @@ pub fn delete_environment(db: &Connection, api_id: Id, environment_id: Id) -> Re
                 "SELECT count(*) FROM test_baselines b JOIN test_executions e
                  ON e.id = b.execution_id WHERE e.environment_id = ?",
             )?,
+        ),
+        (
+            "load_tests",
+            number("SELECT count(*) FROM load_tests WHERE environment_id = ?")?,
         ),
     ];
     db.execute("DELETE FROM environments WHERE id = ?", [environment_id])?;

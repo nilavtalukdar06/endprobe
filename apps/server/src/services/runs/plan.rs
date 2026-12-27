@@ -2,7 +2,7 @@ use rusqlite::Connection;
 use serde_json::{Map, Value};
 
 use crate::error::Result;
-use crate::models::{Assertion, Id, TestCase};
+use crate::models::{Assertion, Id, Phase, TestCase, TestSuite};
 
 pub struct PlannedStep {
     pub id: Id,
@@ -21,6 +21,26 @@ pub struct RunPlan {
     pub setup: Vec<PlannedCase>,
     pub tests: Vec<PlannedCase>,
     pub cleanup: Vec<PlannedCase>,
+}
+
+pub fn plan_run(db: &Connection, suite: &TestSuite, cases: &[TestCase]) -> Result<RunPlan> {
+    let suite_cases = suite.test_cases(db)?;
+    let phase = |phase: Phase| -> Result<Vec<PlannedCase>> {
+        let others = suite_cases.iter().filter(|case| {
+            case.phase == phase
+                && case.is_enabled
+                && !cases.iter().any(|chosen| chosen.id == case.id)
+        });
+        others.map(|case| plan_case(db, case)).collect()
+    };
+    Ok(RunPlan {
+        setup: phase(Phase::Setup)?,
+        tests: cases
+            .iter()
+            .map(|case| plan_case(db, case))
+            .collect::<Result<_>>()?,
+        cleanup: phase(Phase::Cleanup)?,
+    })
 }
 
 pub fn plan_case(db: &Connection, case: &TestCase) -> Result<PlannedCase> {

@@ -4,6 +4,7 @@ mod export;
 mod generation;
 mod graphql;
 mod lifecycle;
+mod load;
 mod management;
 mod migrations;
 mod mock;

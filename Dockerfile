@@ -11,7 +11,8 @@ RUN apt-get update \
     && useradd --uid 10001 --create-home app \
     && install -d -o app -g app -m 700 /data
 COPY --from=build /app/target/release/api-testing-mcp /usr/local/bin/endprobe
-ENV API_TESTING_MCP_DATA_DIR=/data
+ENV API_TESTING_MCP_DATA_DIR=/data \
+    API_TESTING_MCP_FILES_DIR=/workspace
 USER app
 WORKDIR /data
 VOLUME /data

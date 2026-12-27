@@ -354,7 +354,7 @@ fn editing_and_deleting_a_suite() {
     let gone = c.ok("delete_test_suite", json!({"suite_id": suite_id}));
     assert_eq!(
         gone["also_deleted"],
-        json!({"test_cases": 3, "test_executions": 4, "baselines": 0})
+        json!({"test_cases": 3, "test_executions": 4, "load_tests": 0, "baselines": 0})
     );
     assert_eq!(count(&shop.root.database(), "step_results"), 0);
     shop.save(&[case(api, "a", &[get("/a", &[])])]);
@@ -596,7 +596,7 @@ fn history() {
     assert_eq!(clear(&other)["test_executions"], 0);
     assert_eq!(
         clear(api),
-        json!({"test_executions": 2, "request_executions": 1, "report_files": 1, "kept_for_baselines": 1})
+        json!({"test_executions": 2, "request_executions": 1, "load_tests": 0, "report_files": 1, "kept_for_baselines": 1})
     );
     assert!(!report.exists());
     let left = c.ok("list_test_executions", json!({"api_id": api}));

@@ -8,7 +8,7 @@ use rusqlite::Connection;
 
 use crate::support::{DataDir, count, rows, server, tables, test_data};
 
-const VERSION: &str = "0003";
+const VERSION: &str = "0004";
 
 fn start_and_stop(root: &Path) -> Output {
     server(root).output().unwrap()
@@ -112,6 +112,7 @@ fn database_from_before_migrations() {
             "DROP TABLE alembic_version;
              DROP TABLE request_executions;
              DROP TABLE graphql_schemas;
+             DROP TABLE load_tests;
              ALTER TABLE test_cases DROP COLUMN phase;
              CREATE TABLE examples (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL);
              INSERT INTO workspaces (id, name, slug) VALUES ('a1', 'Kept', 'kept');",
@@ -124,6 +125,28 @@ fn database_from_before_migrations() {
     assert_eq!(
         count(&Connection::open(&backups[0]).unwrap(), "examples"),
         0
+    );
+}
+
+#[test]
+fn database_from_version_0_1() {
+    let root = DataDir::new();
+    start(&root);
+    root.database()
+        .execute_batch(
+            "DROP TABLE graphql_schemas;
+             DROP TABLE load_tests;
+             UPDATE alembic_version SET version_num = '0002';
+             INSERT INTO workspaces (id, name, slug) VALUES ('a1', 'Kept', 'kept');
+             INSERT INTO projects (id, workspace_id, name) VALUES ('b1', 'a1', 'Kept');",
+        )
+        .unwrap();
+    assert_up_to_date(&root);
+    let db = root.database();
+    assert_eq!(count(&db, "projects WHERE name = 'Kept'"), 1);
+    assert_eq!(
+        backups(&root),
+        [root.join(format!("app.before-{VERSION}.db"))]
     );
 }
 

@@ -1,5 +1,6 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -107,8 +108,12 @@ impl Response {
         self
     }
 
-    fn write(&self, mut stream: &TcpStream) -> std::io::Result<()> {
-        let mut head = format!("HTTP/1.1 {} Mock\r\nConnection: close\r\n", self.status);
+    fn write(&self, mut stream: &TcpStream, keep_alive: bool) -> std::io::Result<()> {
+        let connection = if keep_alive { "keep-alive" } else { "close" };
+        let mut head = format!(
+            "HTTP/1.1 {} Mock\r\nConnection: {connection}\r\n",
+            self.status
+        );
         for (name, value) in &self.headers {
             head += &format!("{name}: {value}\r\n");
         }
@@ -124,26 +129,53 @@ impl Response {
 pub struct Mock {
     pub url: String,
     log: Arc<Mutex<Vec<Request>>>,
+    connections: Arc<AtomicUsize>,
 }
 
 impl Mock {
     pub fn start(handler: impl Fn(&Request) -> Response + Send + Sync + 'static) -> Mock {
+        Mock::serve(false, handler)
+    }
+
+    pub fn keep_alive(handler: impl Fn(&Request) -> Response + Send + Sync + 'static) -> Mock {
+        Mock::serve(true, handler)
+    }
+
+    fn serve(
+        keep_alive: bool,
+        handler: impl Fn(&Request) -> Response + Send + Sync + 'static,
+    ) -> Mock {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let log = Arc::new(Mutex::new(Vec::new()));
         let (handler, requests) = (Arc::new(handler), log.clone());
+        let connections = Arc::new(AtomicUsize::new(0));
+        let accepted = connections.clone();
         thread::spawn(move || {
             for stream in listener.incoming().map_while(Result::ok) {
+                accepted.fetch_add(1, Ordering::SeqCst);
+                let _ = stream.set_nodelay(true);
                 let (handler, requests) = (handler.clone(), requests.clone());
                 thread::spawn(move || {
-                    if let Some(request) = Request::read(&stream) {
+                    while let Some(request) = Request::read(&stream) {
                         requests.lock().unwrap().push(request.clone());
-                        let _ = handler(&request).write(&stream);
+                        let sent = handler(&request).write(&stream, keep_alive);
+                        if !keep_alive || sent.is_err() {
+                            break;
+                        }
                     }
                 });
             }
         });
-        Mock { url, log }
+        Mock {
+            url,
+            log,
+            connections,
+        }
+    }
+
+    pub fn connections(&self) -> usize {
+        self.connections.load(Ordering::SeqCst)
     }
 
     pub fn log(&self) -> Vec<Request> {
