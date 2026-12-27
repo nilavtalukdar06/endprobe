@@ -1,19 +1,14 @@
-use std::collections::HashMap;
 use std::fs::OpenOptions;
-use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::time::Duration;
 
 use rusqlite::params;
 
 use super::plan::{PlannedCase, RunPlan};
 use super::step::{record_skipped, run_step};
 use crate::db;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::models::{Id, RunStatus, Time};
+use crate::services::background;
 use crate::services::execution::Variables;
-
-const STOP_WAIT: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy)]
 pub struct Target {
@@ -21,34 +16,6 @@ pub struct Target {
     pub api_id: Id,
     pub environment_id: Id,
 }
-
-#[derive(Default)]
-struct Finished {
-    done: Mutex<bool>,
-    changed: Condvar,
-}
-
-impl Finished {
-    fn set(&self) {
-        *lock(&self.done) = true;
-        self.changed.notify_all();
-    }
-
-    fn wait(&self, longest: Duration) {
-        let done = lock(&self.done);
-        let _ = self
-            .changed
-            .wait_timeout_while(done, longest, |done| !*done);
-    }
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-static RUNS: Mutex<Option<HashMap<Id, Arc<Finished>>>> = Mutex::new(None);
 
 pub fn cancel_abandoned_runs() -> Result<()> {
     let path = db::data_dir().join(".server.lock");
@@ -60,11 +27,15 @@ pub fn cancel_abandoned_runs() -> Result<()> {
         .open(path)?;
     if file.try_lock().is_ok() {
         db::write(|db| {
-            db.execute(
-                "UPDATE test_executions SET status = 'cancelled', completed_at = ?
-                 WHERE status IN ('pending', 'running')",
-                [Time::now()],
-            )?;
+            for table in ["test_executions", "load_tests"] {
+                db.execute(
+                    &format!(
+                        "UPDATE {table} SET status = 'cancelled', completed_at = ?
+                         WHERE status IN ('pending', 'running')"
+                    ),
+                    [Time::now()],
+                )?;
+            }
             Ok(())
         })?;
         if cfg!(windows) {
@@ -205,38 +176,19 @@ fn execute(target: &Target, plan: &RunPlan) -> Result<()> {
 }
 
 pub fn start(target: Target, plan: RunPlan, wait_seconds: f64) {
-    let finished = Arc::new(Finished::default());
-    lock(&RUNS)
-        .get_or_insert_default()
-        .insert(target.execution_id, finished.clone());
-
-    let done = finished.clone();
-    std::thread::spawn(move || {
-        let result = catch_unwind(AssertUnwindSafe(|| execute(&target, &plan)));
-        let result = result.unwrap_or_else(|_| Err(Error::Internal("it panicked".into())));
-        if let Err(error) = result {
-            eprintln!("Test execution {} broke off: {error}", target.execution_id);
-            if let Err(error) = finish(target.execution_id, RunStatus::Failed) {
-                eprintln!("Its status could not be saved: {error}");
-            }
-        }
-        lock(&RUNS)
-            .get_or_insert_default()
-            .remove(&target.execution_id);
-        done.set();
-    });
-    finished.wait(Duration::from_secs_f64(wait_seconds));
+    let id = target.execution_id;
+    background::start(
+        id,
+        "Test execution",
+        wait_seconds,
+        move || execute(&target, &plan),
+        move || finish(id, RunStatus::Failed).map(drop),
+    );
 }
 
 pub fn stop(execution_id: Id) -> Result<()> {
     if finish(execution_id, RunStatus::Cancelled)? {
-        let run = lock(&RUNS)
-            .get_or_insert_default()
-            .get(&execution_id)
-            .cloned();
-        if let Some(run) = run {
-            run.wait(STOP_WAIT);
-        }
+        background::wait_for_stop(execution_id);
     }
     Ok(())
 }

@@ -21,8 +21,23 @@ export const docGroups: DocGroup[] = [
     icon: "plugs",
     pages: [
       {
+        slug: "integrations/overview",
+        title: "Choose an Integration",
+        icon: "flow",
+      },
+      {
+        slug: "integrations/commands",
+        title: "Commands & Skills",
+        icon: "sparkle",
+      },
+      {
         slug: "integrations/claude-code",
         title: "Claude Code",
+        icon: "claude-code",
+      },
+      {
+        slug: "integrations/claude-desktop",
+        title: "Claude Desktop",
         icon: "claude-code",
       },
       { slug: "integrations/codex", title: "Codex", icon: "codex" },
@@ -74,6 +89,8 @@ export const docGroups: DocGroup[] = [
         icon: "broom",
       },
       { slug: "testing/running-tests", title: "Running Tests", icon: "play" },
+      { slug: "testing/graphql", title: "GraphQL", icon: "braces" },
+      { slug: "testing/load-testing", title: "Load Testing", icon: "gauge" },
     ],
   },
   {
@@ -97,8 +114,10 @@ export const docGroups: DocGroup[] = [
       { slug: "tools/apis", title: "APIs & Environments", icon: "stack" },
       { slug: "tools/discovery", title: "Discovery", icon: "search" },
       { slug: "tools/requests", title: "Requests", icon: "send" },
+      { slug: "tools/graphql", title: "GraphQL", icon: "braces" },
       { slug: "tools/writing-tests", title: "Writing Tests", icon: "pencil" },
       { slug: "tools/running-tests", title: "Running Tests", icon: "play" },
+      { slug: "tools/load-testing", title: "Load Testing", icon: "gauge" },
       { slug: "tools/validation", title: "Validation", icon: "seal" },
       { slug: "tools/analysis", title: "Analysis", icon: "chart" },
       { slug: "tools/export", title: "Export", icon: "export" },
@@ -143,4 +162,8 @@ export const docPages = docGroups.flatMap((group) =>
 
 export const isToolPage = (slug: string) => slug.startsWith("tools/");
 
-export const integrations = docGroups[1].pages;
+const notClients = ["integrations/overview", "integrations/commands"];
+
+export const integrations = docGroups[1].pages.filter(
+  (page) => !notClients.includes(page.slug),
+);

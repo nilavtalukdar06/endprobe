@@ -3,9 +3,11 @@ title: Quick Start
 description: From a running API to a tested one, in seven prompts
 ---
 
-You need the server [installed](/docs/installation) and connected to your agent, and an API running in development. The examples use an API on port 8000.
+You need Endprobe [installed](/docs/installation) in your client, and an API running in development. The examples use an API on port 8000.
 
-Ask your agent in plain words. The tools it uses are named below each prompt.
+In a hurry? Type `/endprobe:setup`, then `/endprobe:test`. These [commands](/docs/integrations/commands) do the first five steps below.
+
+To see each step, ask your agent in plain words. The tools it uses are named below each prompt.
 
 > [!NOTE]
 > With Docker, your computer is `host.docker.internal`, as in the prompt below. With a native binary, use `http://localhost:8000` instead.
@@ -25,7 +27,7 @@ Uses `register_api` and `register_environment`.
 Discover its endpoints.
 ```
 
-Uses `discover_api` and `list_endpoints`. If the document is not in one of the [usual places](/docs/concepts/discovery#where-it-looks), give its URL.
+Uses `discover_api` and `list_endpoints`. If the document is not in one of the [usual places](/docs/concepts/discovery#where-it-looks), give its URL, or the path of a file in your project.
 
 ## Add credentials
 
@@ -72,6 +74,7 @@ Uses `run_test_suite` and `detect_regressions`.
 
 ## Next steps
 
+- [Start jobs with a command](/docs/integrations/commands)
 - [Follow the full guide](/docs/guide), which explains the choices behind these steps
 - [Pass values between steps](/docs/concepts/variables)
 - [Create and remove test data](/docs/testing/setup-and-cleanup)

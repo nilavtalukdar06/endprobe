@@ -1,0 +1,69 @@
+---
+title: Commands & Skills
+description: Start common jobs with a command, or let your agent choose
+---
+
+You can always ask in plain words. The commands start common jobs with instructions that were written for them, so the agent does not skip a step.
+
+## The commands
+
+| Command                 | What it does                                                                |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `/endprobe`             | Shows your APIs, or picks the right job for your request                    |
+| `/endprobe:setup`       | Registers an API, finds its document and sets up its login                  |
+| `/endprobe:test`        | Generates, saves and runs tests for endpoints you name, or for your changes |
+| `/endprobe:security`    | Checks authentication and access to other users' data                       |
+| `/endprobe:load`        | Measures response times with several users, after you confirm the target    |
+| `/endprobe:debug`       | Explains a failing test and finds the cause in the code                     |
+| `/endprobe:regressions` | Saves a baseline, or compares with one                                      |
+
+Add a request in your own words:
+
+```text title="Prompt"
+/endprobe:test the endpoints I changed on this branch
+```
+
+```text title="Prompt"
+/endprobe:load the checkout flow with 20 users, 95% under 300 ms
+```
+
+## Where they work
+
+| Client                                     | How to use them                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------- |
+| Claude Code, with the plugin               | Type the command. The first one is listed as `/endprobe:endprobe`         |
+| Codex, with the plugin                     | They are skills. Codex uses them when they fit, or type `$` to choose one |
+| Gemini CLI, with the extension             | Type the command                                                          |
+| OpenCode                                   | Type the command. The first one is `/endprobe:endprobe`                   |
+| Claude Desktop, Cursor, VS Code and others | They are [MCP prompts](#prompts). Each client has its own menu for them   |
+
+In Claude Code and Codex, the agent also uses them without a command when your request fits.
+
+## The testing agent
+
+The Claude Code plugin adds an agent called `api-tester`. It runs a whole test session on its own and returns a short report, so that long test output stays out of your conversation:
+
+```text title="Prompt"
+Use the api-tester agent to test the orders and payments endpoints.
+```
+
+It does not change your code, run load tests unless you ask, or test a server that looks like production.
+
+## Prompts
+
+The server offers the same instructions as MCP prompts to every client: `endprobe`, `setup`, `test`, `security`, `load`, `debug` and `regressions`. Each takes one optional argument, `request`.
+
+To hide them, set [`ENDPROBE_PROMPTS`](/docs/operations/configuration) to `off`. The plugins do that, because they bring the same instructions as skills.
+
+## Resources
+
+Clients that support MCP resources can attach saved data to a conversation without a tool call:
+
+| Resource                 | Holds                              |
+| ------------------------ | ---------------------------------- |
+| `endprobe://apis`        | Your registered APIs               |
+| `endprobe://apis/{id}`   | An API's environments and settings |
+| `endprobe://suites/{id}` | A suite's test cases and baselines |
+| `endprobe://runs/{id}`   | A run's results, failures first    |
+
+In Claude Code, type `@` to find them. Secrets are left out or masked, as in the tools.

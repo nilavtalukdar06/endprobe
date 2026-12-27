@@ -273,6 +273,12 @@ table!(ApiSpec in "api_specs" {
     content_hash: String,
 });
 
+table!(GraphqlSchema in "graphql_schemas" {
+    path: String,
+    schema_document: Value as Json,
+    content_hash: String,
+});
+
 table!(Endpoint in "endpoints" {
     id: Id,
     api_spec_id: Id,
@@ -352,6 +358,18 @@ table!(TestExecution in "test_executions" {
     started_at: Option<Time>,
     completed_at: Option<Time>,
     created_at: Time,
+});
+
+table!(LoadTest in "load_tests" {
+    id: Id,
+    test_case_id: Id,
+    environment_id: Id,
+    status: RunStatus,
+    settings: Value as Json,
+    summary: Value as Json,
+    error_message: Option<String>,
+    started_at: Option<Time>,
+    completed_at: Option<Time>,
 });
 
 table!(StepResult in "step_results" {

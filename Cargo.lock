@@ -75,35 +75,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
-name = "api-testing-mcp"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "chrono",
- "directories",
- "encoding_rs",
- "fernet",
- "flate2",
- "idna",
- "indexmap",
- "jsonschema",
- "regex",
- "reqwest",
- "rmcp",
- "roxmltree",
- "rusqlite",
- "schemars",
- "serde",
- "serde-saphyr",
- "serde_json",
- "sha2 0.11.3",
- "similar",
- "tokio",
- "url",
- "uuid",
-]
-
-[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -487,6 +458,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fba3fe847045ecff794b9c138293a80db914678c453ad63fbf0c6a9eb6e00b22"
 dependencies = [
  "encoding_rs",
+]
+
+[[package]]
+name = "endprobe"
+version = "0.2.0"
+dependencies = [
+ "base64 0.23.1",
+ "chrono",
+ "directories",
+ "encoding_rs",
+ "fernet",
+ "flate2",
+ "idna",
+ "indexmap",
+ "jsonschema",
+ "regex",
+ "reqwest",
+ "rmcp",
+ "roxmltree",
+ "rusqlite",
+ "schemars",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "sha2 0.11.3",
+ "similar",
+ "tokio",
+ "url",
+ "uuid",
 ]
 
 [[package]]

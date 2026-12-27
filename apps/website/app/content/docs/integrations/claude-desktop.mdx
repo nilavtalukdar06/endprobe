@@ -1,0 +1,37 @@
+---
+title: Claude Desktop
+description: Add the server to the configuration file
+---
+
+## Add the server
+
+You need [Docker](https://www.docker.com) running. Open **Settings**, then **Developer**, and edit the configuration file:
+
+```json title="claude_desktop_config.json"
+{
+  "mcpServers": {
+    "endprobe": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "--add-host=host.docker.internal:host-gateway",
+        "-v",
+        "endprobe-data:/data",
+        "nilavtalukdar1/endprobe"
+      ]
+    }
+  }
+}
+```
+
+Restart Claude Desktop. The first start downloads the image, about 80 MB. If your client gives up waiting, run `docker pull nilavtalukdar1/endprobe` once and reconnect.
+
+## Files in your project
+
+To let the server read OpenAPI documents or upload files from a folder, see [Files](/docs/operations/configuration#files).
+
+## Start with a prompt
+
+The server offers [ready-made prompts](/docs/integrations/commands), such as `setup` and `test`. Choose one from the menu next to the message box, or ask in plain words.

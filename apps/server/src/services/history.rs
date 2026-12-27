@@ -87,6 +87,8 @@ pub fn clear_history(
         given,
     )?;
 
+    let load_tests = db.execute(&format!("DELETE FROM load_tests WHERE {selected}"), given)?;
+
     let mut report_files = 0;
     for path in paths.into_iter().map(PathBuf::from) {
         if path.parent() == Some(&reports_dir()) && path.is_file() {
@@ -97,6 +99,7 @@ pub fn clear_history(
     Ok(HistoryCleared {
         test_executions,
         request_executions,
+        load_tests,
         report_files,
         kept_for_baselines,
     })

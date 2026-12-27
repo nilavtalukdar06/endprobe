@@ -3,7 +3,7 @@ title: Cline
 description: Add the server to Cline
 ---
 
-[Get the Docker image](/docs/installation#get-the-server) first.
+You need [Docker](https://www.docker.com), and it must be running. The first start downloads the image, about 80 MB. If your client gives up waiting, run `docker pull nilavtalukdar1/endprobe` once and reconnect.
 
 ## Configuration
 
@@ -12,16 +12,15 @@ In the editor, open the Cline panel, select **MCP Servers**, then **Configure** 
 ```json title="cline_mcp_settings.json"
 {
   "mcpServers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
         "-i",
         "--rm",
-        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }
@@ -32,3 +31,7 @@ In the editor, open the Cline panel, select **MCP Servers**, then **Configure** 
 For a native binary, set `command` to its absolute path and leave `args` out.
 
 See [Cline's MCP documentation](https://docs.cline.bot/mcp/configuring-mcp-servers) for its other options.
+
+## Files in your project
+
+To read an OpenAPI document from your project or upload files from it, the server needs access to the folder. See [Files](/docs/operations/configuration#files).

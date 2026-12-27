@@ -17,7 +17,8 @@ cases, runs them, explains the failures and compares runs to find regressions.
 It is a free, open source, single Rust program with an embedded SQLite database. It works with
 Claude Code, Codex and any other MCP client that can start a local server.
 
-In MCP clients, the server and plugin are listed as `api-testing`.
+In MCP clients, the server and plugin are listed as `endprobe`. If you installed
+it as `api-testing`, see [Moving from api-testing](#moving-from-api-testing).
 
 > [!WARNING]
 > Tests send real requests, including `POST`, `PUT` and `DELETE`. Point it at a
@@ -25,29 +26,27 @@ In MCP clients, the server and plugin are listed as `api-testing`.
 
 ## Try it
 
-With Docker and Claude Code:
+With Docker running, install the Claude Code plugin:
 
 ```sh
-docker pull nilavtalukdar1/endprobe:latest
-claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
+claude plugin marketplace add nilavtalukdar06/endprobe
+claude plugin install endprobe@endprobe
 ```
 
 Then ask your agent:
 
-> Register my API at `http://host.docker.internal:8000`, discover its endpoints,
-> then generate and run tests for them.
+> /endprobe:setup my API at `http://host.docker.internal:8000`
 
-For other clients, see [Codex](#codex) and [other MCP clients](#other-mcp-clients).
+> /endprobe:test the orders endpoints
+
+Other clients are under [Installation](#installation).
 
 ## Contents
 
 - [Features](#features)
 - [How it works](#how-it-works)
-- [Requirements](#requirements)
 - [Installation](#installation)
-- [Claude Code](#claude-code)
-- [Codex](#codex)
-- [Other MCP clients](#other-mcp-clients)
+- [Commands](#commands)
 - [Quick start](#quick-start)
 - [Writing and running tests](#writing-and-running-tests)
 - [Tool reference](#tool-reference)
@@ -61,11 +60,15 @@ For other clients, see [Codex](#codex) and [other MCP clients](#other-mcp-client
 
 ## Features
 
-- **Discovery** from OpenAPI 3.x and Swagger 2.0 documents, in JSON or YAML.
+- **Discovery** from OpenAPI 3.x and Swagger 2.0 documents, in JSON or YAML, at a
+  URL or in a local file.
+- **GraphQL**: schema discovery, queries and generated tests.
 - **Test generation** for successful calls, edge cases, security checks and
   multi-step workflows.
 - **Test runs** with setup and cleanup phases, assertions, and values passed from
   one step to the next.
+- **File uploads** with multipart forms.
+- **Load tests** with several users, response time percentiles and thresholds.
 - **Analysis** that separates likely API defects from mistakes in the test setup.
 - **Regression detection** against a saved baseline.
 - **Reports and exports** in Markdown, JSON, JUnit XML and Postman v2.1.
@@ -83,152 +86,137 @@ flowchart LR
 The client starts the server when it needs it and talks to it over standard input
 and output. The server opens no network port.
 
-## Requirements
-
-One of these:
-
-| Way to run    | You need                                                       | Good for                                               |
-| ------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
-| Docker image  | Docker                                                         | Most users. No Rust toolchain needed                   |
-| Native binary | Git, [Rust](https://rustup.rs) 1.89 or newer, and a C compiler | Contributors, and APIs that only listen on `localhost` |
-
 ## Installation
 
-The Docker image is on
-[Docker Hub](https://hub.docker.com/r/nilavtalukdar1/endprobe),
-for amd64 and arm64.
+You need [Docker](https://www.docker.com) running.
 
-To build the server yourself or to install a plugin, you also need the code:
+| Client         | Install                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Claude Code    | [Plugin](#claude-code)                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Codex          | [Plugin](#codex)                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Claude Desktop | [Settings file](#other-mcp-clients)                                                                                                                                                                                                                                                                                                                                                                                            |
+| Cursor         | [Install link](https://cursor.com/install-mcp?name=endprobe&config=eyJjb21tYW5kIjoiZG9ja2VyIiwiYXJncyI6WyJydW4iLCItaSIsIi0tcm0iLCItLWFkZC1ob3N0PWhvc3QuZG9ja2VyLmludGVybmFsOmhvc3QtZ2F0ZXdheSIsIi12IiwiZW5kcHJvYmUtZGF0YTovZGF0YSIsIm5pbGF2dGFsdWtkYXIxL2VuZHByb2JlIl19)                                                                                                                                                       |
+| VS Code        | [Install link](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522endprobe%2522%252C%2522command%2522%253A%2522docker%2522%252C%2522args%2522%253A%255B%2522run%2522%252C%2522-i%2522%252C%2522--rm%2522%252C%2522--add-host%253Dhost.docker.internal%253Ahost-gateway%2522%252C%2522-v%2522%252C%2522endprobe-data%253A%252Fdata%2522%252C%2522nilavtalukdar1%252Fendprobe%2522%255D%257D) |
+| Gemini CLI     | `gemini extensions install https://github.com/nilavtalukdar06/endprobe`                                                                                                                                                                                                                                                                                                                                                        |
+| OpenCode       | Copy [these settings](integrations/opencode)                                                                                                                                                                                                                                                                                                                                                                                   |
+| Others         | [Settings file](#other-mcp-clients)                                                                                                                                                                                                                                                                                                                                                                                            |
 
-```sh
-git clone https://github.com/nilavtalukdar06/endprobe.git
-cd endprobe
-```
+The first start downloads the image, about 80 MB. If your client gives up waiting,
+run `docker pull nilavtalukdar1/endprobe` once and reconnect.
 
-Then get **one** of the following.
-
-### Docker image
-
-Download the published image:
-
-```sh
-docker pull nilavtalukdar1/endprobe:latest
-```
-
-To build it yourself instead, for example to include your own changes, run this
-in the cloned folder. It takes a few minutes the first time:
+### Claude Code
 
 ```sh
-docker build -t nilavtalukdar1/endprobe .
+claude plugin marketplace add nilavtalukdar06/endprobe
+claude plugin install endprobe@endprobe
 ```
 
-### Native binary
+The plugin adds the server, the [commands](#commands) and an `api-tester` agent. The
+server can read the files of the project you are in, but not change them.
+
+To add only the server:
 
 ```sh
-cargo build --release
+claude mcp add --scope user endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
-The program is `target/release/api-testing-mcp`. It keeps its data in the
-root of the repository it was built from. If you move or copy the program, set
-[`API_TESTING_MCP_DATA_DIR`](#configuration) so that the data has a fixed home.
-The native build is tested on macOS and Linux, not on Windows.
+Use one of the two, not both.
 
-### Updating
-
-If you downloaded the image:
+### Codex
 
 ```sh
-docker pull nilavtalukdar1/endprobe:latest
+docker pull nilavtalukdar1/endprobe
+codex plugin marketplace add nilavtalukdar06/endprobe
+codex plugin add endprobe@endprobe
 ```
 
-If you built it, run this in the cloned folder:
+To add only the server:
 
 ```sh
-git pull
-docker build -t nilavtalukdar1/endprobe .
+codex mcp add endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
-For a native binary, run `cargo build --release` in place of the second command.
-If you use a plugin, run `git pull` in the cloned folder too.
-Then restart your MCP client. Your data is kept, and the database is upgraded if
-needed.
+Codex stops waiting for a tool after 60 seconds. Test runs return after 30 seconds by
+default and continue in the background. Raise `tool_timeout_sec` in
+`~/.codex/config.toml` if you ask for a longer `wait_seconds`, which can be up to 300.
 
-## Claude Code
+### Other MCP clients
 
-Use **one** of the two methods below. Using both registers the same server twice.
-
-### As a plugin
-
-The plugin configures the server for you. It runs the Docker image, so
-[get that](#docker-image) first.
-
-Inside Claude Code, started in the cloned folder:
-
-```
-/plugin marketplace add ./
-/plugin install api-testing@api-testing-mcp
-```
-
-Or from a terminal:
-
-```sh
-claude plugin marketplace add ./
-claude plugin install api-testing@api-testing-mcp
-```
-
-From another folder, give the path of the clone in place of `./`. Restart Claude
-Code, or run `/reload-plugins`, then check the connection with `/mcp`.
-
-To remove it:
-
-```sh
-claude plugin uninstall api-testing@api-testing-mcp
-claude plugin marketplace remove api-testing-mcp
-```
-
-### As an MCP server
-
-With Docker:
-
-```sh
-claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
-```
-
-With a native binary:
-
-```sh
-claude mcp add --scope user api-testing -- /absolute/path/to/api-testing-mcp
-```
-
-`--scope user` makes the server available in all your projects. Leave it out to
-add it to the current project for yourself only. Check the result with
-`claude mcp list`, and remove it with `claude mcp remove api-testing`.
-
-### Sharing with a team
-
-To offer the server to everyone who works on a repository, commit a `.mcp.json`
-file at its root. Claude Code asks each person to approve it. Each person also
-needs the image.
+Any client that starts stdio servers will work. Most use this form:
 
 ```json
 {
   "mcpServers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
         "-i",
         "--rm",
-        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }
   }
 }
 ```
+
+The Docker options matter:
+
+| Option                                         | Why                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------- |
+| `-i`                                           | Required. The client talks to the server over standard input  |
+| `--rm`                                         | Removes the container when the client disconnects             |
+| `--add-host=host.docker.internal:host-gateway` | Lets the server reach your computer on Linux                  |
+| `-v endprobe-data:/data`                       | Keeps your data. Without it, everything is lost on disconnect |
+
+### Build it yourself
+
+```sh
+git clone https://github.com/nilavtalukdar06/endprobe.git
+cd endprobe
+docker build -t nilavtalukdar1/endprobe .   # the image
+cargo build --release                       # or the program, to work on the server
+```
+
+The program needs Rust 1.89 or newer to build, and is then `target/release/endprobe`. It keeps its data in the root of the
+repository it was built from, unless you set [`ENDPROBE_DATA_DIR`](#configuration).
+
+### Updating
+
+Run `docker pull nilavtalukdar1/endprobe` and restart your client. For the Claude Code plugin, also run
+`claude plugin marketplace update endprobe` and `claude plugin update endprobe@endprobe`.
+Your data is kept, and the database is upgraded if needed.
+
+### Moving from api-testing
+
+The server and plugin were called `api-testing` before version 0.2.0, and kept
+their data in a Docker volume called `api-testing-data`. To move:
+
+1. Close your MCP clients and update, as above.
+2. Copy your data. The old volume is not changed:
+
+   ```sh
+   docker run --rm --entrypoint cp -v api-testing-data:/old:ro -v endprobe-data:/data nilavtalukdar1/endprobe -a /old/. /data/
+   ```
+
+3. Remove the old installation. For the Claude Code plugin:
+
+   ```sh
+   claude plugin uninstall api-testing@api-testing-mcp
+   claude plugin marketplace remove api-testing-mcp
+   ```
+
+   If you added the server yourself, use `claude mcp remove api-testing` or
+   `codex mcp remove api-testing`.
+
+4. Install `endprobe` as shown above, and rename the tools in your permission
+   settings.
+
+The settings variables now start with `ENDPROBE_`. The old names, which start with
+`API_TESTING_MCP_`, still work.
 
 ### Permissions
 
@@ -236,111 +224,30 @@ Claude Code asks before it calls a tool. To allow tools in advance, add them to
 `permissions.allow` in your settings. Their names depend on how you installed the
 server:
 
-| Installed as | Tool name                                        |
-| ------------ | ------------------------------------------------ |
-| Plugin       | `mcp__plugin_api-testing_api-testing__list_apis` |
-| MCP server   | `mcp__api-testing__list_apis`                    |
+| Installed as | Tool name                                  |
+| ------------ | ------------------------------------------ |
+| Plugin       | `mcp__plugin_endprobe_endprobe__list_apis` |
+| MCP server   | `mcp__endprobe__list_apis`                 |
 
 Allow read-only tools first. Tools that run requests can change data in your API.
 
-## Codex
+## Commands
 
-Use **one** of the two methods below.
+Ask in plain words, or start a common job with a command:
 
-### As a plugin
+| Command                 | What it does                                                                |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `/endprobe`             | Shows your APIs, or picks the right job for your request                    |
+| `/endprobe:setup`       | Registers an API, finds its document and sets up its login                  |
+| `/endprobe:test`        | Generates, saves and runs tests for endpoints you name, or for your changes |
+| `/endprobe:security`    | Checks authentication and access to other users' data                       |
+| `/endprobe:load`        | Measures response times with several users                                  |
+| `/endprobe:debug`       | Explains a failing test and finds the cause in the code                     |
+| `/endprobe:regressions` | Saves a baseline, or compares with one                                      |
 
-The plugin configures the server for you. It runs the Docker image, so
-[get that](#docker-image) first. In the cloned folder:
-
-```sh
-codex plugin marketplace add ./
-codex plugin add api-testing@api-testing-mcp
-```
-
-These commands were checked with Codex CLI 0.170.0. If your version has no
-`plugin add` command, install the plugin from the plugin directory in the desktop
-app.
-
-To remove it:
-
-```sh
-codex plugin remove api-testing@api-testing-mcp
-codex plugin marketplace remove api-testing-mcp
-```
-
-### As an MCP server
-
-With Docker:
-
-```sh
-codex mcp add api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
-```
-
-With a native binary:
-
-```sh
-codex mcp add api-testing -- /absolute/path/to/api-testing-mcp
-```
-
-Codex saves this in `~/.codex/config.toml`. You can write it there yourself and
-raise the timeouts:
-
-```toml
-[mcp_servers.api-testing]
-command = "docker"
-args = [
-  "run", "-i", "--rm", "--pull=never",
-  "--add-host=host.docker.internal:host-gateway",
-  "-v", "api-testing-data:/data",
-  "nilavtalukdar1/endprobe",
-]
-startup_timeout_sec = 60
-tool_timeout_sec = 330
-```
-
-Codex gives a server 10 seconds to start and a tool 60 seconds to finish, unless
-you set other values. Test runs return after 30 seconds by default and continue in
-the background. Raise `tool_timeout_sec` if you ask for a longer
-`wait_seconds`, which can be up to 300.
-
-Check the result with `codex mcp list`, or `/mcp` in the Codex terminal. Remove it
-with `codex mcp remove api-testing`.
-
-## Other MCP clients
-
-Any client that starts stdio servers will work. Most use this form:
-
-```json
-{
-  "mcpServers": {
-    "api-testing": {
-      "command": "docker",
-      "args": [
-        "run",
-        "-i",
-        "--rm",
-        "--pull=never",
-        "--add-host=host.docker.internal:host-gateway",
-        "-v",
-        "api-testing-data:/data",
-        "nilavtalukdar1/endprobe"
-      ]
-    }
-  }
-}
-```
-
-For a native binary, set `command` to its path and leave `args` out.
-
-The Docker options matter:
-
-| Option                                         | Why                                                                         |
-| ---------------------------------------------- | --------------------------------------------------------------------------- |
-| `-i`                                           | Required. The client talks to the server over standard input                |
-| `--rm`                                         | Removes the container when the client disconnects                           |
-| `--pull=never`                                 | Uses only the image on your computer, so it changes only when you update it |
-| `--add-host=host.docker.internal:host-gateway` | Lets the server reach your computer on Linux                                |
-| `-v api-testing-data:/data`                    | Keeps your data. Without it, everything is lost on disconnect               |
+Claude Code, Gemini CLI and OpenCode use these names. In Codex they are skills, and
+other clients offer them as MCP prompts. The server also offers its data as MCP
+resources, such as `endprobe://apis`.
 
 ## Quick start
 
@@ -413,13 +320,15 @@ case.
 
 ## Tool reference
 
-There are 53 tools.
+There are 61 tools.
 
 | Area                  | Tools                                                                                                                                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | APIs and environments | `register_api` `update_api` `unregister_api` `list_apis` `get_api_details` `register_environment` `update_environment` `switch_environment` `delete_environment`                                                                 |
 | Discovery             | `discover_api` `refresh_api_schema` `list_endpoints` `inspect_endpoint` `get_api_schema`                                                                                                                                         |
 | Requests              | `execute_request` `execute_batch_requests` `configure_auth` `set_request_variables` `delete_request_variable` `extract_response_variables` `get_execution_details`                                                               |
+| GraphQL               | `discover_graphql_schema` `list_graphql_operations` `execute_graphql` `generate_graphql_tests`                                                                                                                                   |
+| Load testing          | `run_load_test` `get_load_test_results` `list_load_tests` `stop_load_test`                                                                                                                                                       |
 | Writing tests         | `generate_test_cases` `generate_edge_cases` `generate_security_tests` `generate_workflow_tests` `save_test_suite` `add_test_cases` `list_test_suites` `get_test_case` `update_test_case` `delete_test_suite` `get_test_coverage` |
 | Running tests         | `run_test_suite` `run_test_case` `run_test_scenario` `rerun_failed_tests` `stop_test_execution` `get_test_results` `list_test_executions` `clear_history`                                                                        |
 | Validation            | `validate_response_schema` `assert_response` `compare_responses` `validate_api_contract`                                                                                                                                         |
@@ -430,23 +339,40 @@ Your MCP client shows each tool's description and parameters.
 
 ## Configuration
 
-| Variable                     | Purpose                                             | Default                                                                                                                                                          |
-| ---------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_TESTING_MCP_DATA_DIR`   | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
-| `API_TESTING_MCP_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
+| Variable              | Purpose                                             | Default                                                                                                                                                          |
+| --------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ENDPROBE_DATA_DIR`   | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
+| `ENDPROBE_FILES_DIR`  | Folder that spec files and uploads may be read from | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
+| `ENDPROBE_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
+| `ENDPROBE_PROMPTS`    | Set to `off` to hide the server's prompts           | On                                                                                                                                                               |
 
 Set variables for a native binary like this:
 
 ```sh
-claude mcp add --scope user api-testing --env API_TESTING_MCP_DATA_DIR="$HOME/.api-testing-mcp" -- /absolute/path/to/api-testing-mcp
+claude mcp add --scope user endprobe --env ENDPROBE_DATA_DIR="$HOME/.endprobe" -- /absolute/path/to/endprobe
 ```
 
 ```sh
-codex mcp add api-testing --env API_TESTING_MCP_DATA_DIR="$HOME/.api-testing-mcp" -- /absolute/path/to/api-testing-mcp
+codex mcp add endprobe --env ENDPROBE_DATA_DIR="$HOME/.endprobe" -- /absolute/path/to/endprobe
 ```
 
-With Docker, add `-e API_TESTING_MCP_SECRET_KEY` before the image name to pass the
+With Docker, add `-e ENDPROBE_SECRET_KEY` before the image name to pass the
 variable through from your client's environment.
+
+### Files
+
+The server reads files, such as an OpenAPI document or a file to upload, from one
+folder only. A native binary uses the folder your client starts it in. A container
+sees no files until you mount your project at `/workspace`. In your project's
+folder:
+
+```sh
+claude mcp add endprobe -- docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data:/data -v "$PWD":/workspace:ro nilavtalukdar1/endprobe
+```
+
+This keeps the folder you ran it in, so leave out `--scope user` and run it once in
+each project. The Claude Code plugin and the
+Gemini CLI extension mount the current project for you.
 
 ## Data and backups
 
@@ -463,15 +389,15 @@ The server creates and upgrades the database when it starts, so an upgrade needs
 no extra step. To upgrade only, start the image without `-i`:
 
 ```sh
-docker run --rm -v api-testing-data:/data nilavtalukdar1/endprobe
+docker run --rm -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 To copy the data out of the Docker volume, for a backup or to read a report:
 
 ```sh
-docker create --name api-testing-backup -v api-testing-data:/data nilavtalukdar1/endprobe
-docker cp api-testing-backup:/data ./api-testing-backup
-docker rm api-testing-backup
+docker create --name endprobe-backup -v endprobe-data:/data nilavtalukdar1/endprobe
+docker cp endprobe-backup:/data ./endprobe-backup
+docker rm endprobe-backup
 ```
 
 The copy includes the encryption key, so store it as carefully as a password.
@@ -486,9 +412,12 @@ Without `.secret.key`, stored secrets cannot be read.
   tools, and masked in stored requests and responses.
 - **The key sits next to the database** by default. Anyone who can read the data
   folder can decrypt the secrets. To keep them apart, supply the key in
-  `API_TESTING_MCP_SECRET_KEY`.
+  `ENDPROBE_SECRET_KEY`.
 - **Credentials stay on their server.** Stored credentials are sent only to the
   environment's own server, and requests do not follow redirects.
+- **Files are read from one folder only**, and never the server's own database or
+  key. Other files in that folder, such as `.env`, can be uploaded if a request asks
+  for them, so check the paths.
 - **Responses are untrusted input.** An API's response reaches your agent, so be
   careful with APIs you do not control.
 
@@ -500,10 +429,10 @@ not in a public issue.
 | Problem                                                       | What to do                                                                                                                  |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | The server fails to connect                                   | Check that Docker is running, then run the `docker run` command yourself with `-i`. It should wait for input without errors |
-| "No such image: nilavtalukdar1/endprobe"                      | [Download the image](#docker-image).                                                                                        |
+| The first start takes too long                                | The image is being downloaded. Run `docker pull nilavtalukdar1/endprobe`, then reconnect                                    |
 | Requests to `localhost` fail under Docker                     | Inside a container, `localhost` is the container. Use `host.docker.internal`                                                |
 | `host.docker.internal` fails on Linux                         | The API must listen on an address other than `127.0.0.1`                                                                    |
-| Data disappears between sessions                              | Add `-v api-testing-data:/data`                                                                                             |
+| Data disappears between sessions                              | Add `-v endprobe-data:/data`                                                                                                |
 | "Permission denied" with a folder mounted at `/data` on Linux | Add `--user "$(id -u):$(id -g)"`                                                                                            |
 | "This value was stored with a different encryption key"       | Restore the original `.secret.key`, or set the credentials and secrets again                                                |
 | Windows cannot run the image                                  | Switch Docker Desktop to Linux containers                                                                                   |
@@ -513,8 +442,9 @@ logs.
 
 ## Limits
 
-- Multipart file uploads are not supported.
-- REST APIs over HTTP only: no GraphQL, load testing or scheduled runs.
+- REST and GraphQL over HTTP only: no WebSocket, gRPC or scheduled runs.
+- References from an OpenAPI document to other files are not followed.
+- Load tests: up to 50 users and 300 seconds, from your own computer.
 - OAuth works with client credentials only.
 - YAML documents are read as YAML 1.2, so an unquoted `no` or `on` is text.
 - Whole numbers beyond 64 bits may lose precision.

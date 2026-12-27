@@ -5,6 +5,7 @@ use std::time::Duration;
 use rusqlite::{Connection, OptionalExtension, Params, Row};
 
 use crate::error::{Error, Result};
+use crate::settings::setting;
 
 const MIGRATIONS: &[(&str, &str)] = &[
     (
@@ -15,20 +16,32 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0002",
         include_str!("../migrations/0002_test_case_phase.sql"),
     ),
+    (
+        "0003",
+        include_str!("../migrations/0003_graphql_schemas.sql"),
+    ),
+    ("0004", include_str!("../migrations/0004_load_tests.sql")),
 ];
 
 pub fn data_dir() -> &'static Path {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
-        if let Some(dir) = std::env::var_os("API_TESTING_MCP_DATA_DIR").filter(|d| !d.is_empty()) {
+        if let Some(dir) = setting("ENDPROBE_DATA_DIR") {
             return expand_home(PathBuf::from(dir));
         }
         let project = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2);
         if let Some(project) = project.filter(|p| p.join("Cargo.toml").is_file()) {
             return project.to_path_buf();
         }
-        directories::ProjectDirs::from("", "", "api-testing-mcp")
-            .map_or_else(|| PathBuf::from("."), |dirs| dirs.data_dir().to_path_buf())
+        let system = |name| {
+            directories::ProjectDirs::from("", "", name).map(|dirs| dirs.data_dir().to_path_buf())
+        };
+        let former = system("api-testing-mcp").filter(|dir| dir.join("app.db").is_file());
+        let current = system("endprobe").unwrap_or_else(|| PathBuf::from("."));
+        match former {
+            Some(former) if !current.exists() => former,
+            _ => current,
+        }
     })
 }
 

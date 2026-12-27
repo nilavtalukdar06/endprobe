@@ -1,40 +1,43 @@
 ---
 title: Installation
-description: Get the Docker image, or build a native binary
+description: Install Endprobe for your client, with Docker
 ---
 
-The Docker image is on [Docker Hub](https://hub.docker.com/r/nilavtalukdar1/endprobe), for amd64 and arm64.
+## The short way
 
-## Requirements
+You need [Docker](https://www.docker.com) running. Most clients need one step, and the Docker image is downloaded when it is first used:
 
-You need one of these:
+| Client         | Do this                                                          |
+| -------------- | ---------------------------------------------------------------- |
+| Claude Code    | Install the [plugin](/docs/integrations/claude-code#as-a-plugin) |
+| Codex          | Install the [plugin](/docs/integrations/codex#as-a-plugin)       |
+| Claude Desktop | Copy [the settings](/docs/integrations/claude-desktop)           |
+| Cursor         | Open the [install link](/docs/integrations/cursor)               |
+| VS Code        | Open the [install link](/docs/integrations/vs-code)              |
+| Gemini CLI     | Install the [extension](/docs/integrations/gemini-cli)           |
+| Another client | Copy [the settings](/docs/integrations/other-clients)            |
 
-| Way to run    | You need                                                       | Good for                                               |
-| ------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
-| Docker image  | Docker                                                         | Most users. No Rust toolchain needed                   |
-| Native binary | Git, [Rust](https://rustup.rs) 1.89 or newer, and a C compiler | Contributors, and APIs that only listen on `localhost` |
+Not sure which way fits? See [Choose an Integration](/docs/integrations/overview). The rest of this page is about getting the server itself.
 
-## Get the code
+## Docker image
 
-You need the code only to build the server yourself or to install a plugin:
+The image is on [Docker Hub](https://hub.docker.com/r/nilavtalukdar1/endprobe), for amd64 and arm64. Downloading it in advance makes the first start faster:
+
+```sh
+docker pull nilavtalukdar1/endprobe
+```
+
+## Build it yourself
+
+You need Git, and Docker or [Rust](https://rustup.rs) 1.89 or newer with a C compiler.
 
 ```sh
 git clone https://github.com/nilavtalukdar06/endprobe.git
 cd endprobe
 ```
 
-## Get the server
-
 <Variants>
 <Variant of="docker">
-
-Download the published image:
-
-```sh
-docker pull nilavtalukdar1/endprobe:latest
-```
-
-To build it yourself instead, for example to include your own changes, run this in the cloned folder. It takes a few minutes the first time:
 
 ```sh
 docker build -t nilavtalukdar1/endprobe .
@@ -47,60 +50,43 @@ docker build -t nilavtalukdar1/endprobe .
 cargo build --release
 ```
 
-The program is `target/release/api-testing-mcp`. It keeps its data in the root of the repository it was built from. If you move or copy the program, set [`API_TESTING_MCP_DATA_DIR`](/docs/operations/configuration) so that the data has a fixed home.
-
-The native build is tested on macOS and Linux, not on Windows.
+The program is `target/release/endprobe`. It keeps its data in the root of the repository it was built from. If you move or copy the program, set [`ENDPROBE_DATA_DIR`](/docs/operations/configuration) so that the data has a fixed home. To connect a client to it, run `endprobe config <client>`, which prints the command or settings with the right path. `endprobe --help` lists the clients.
 
 </Variant>
 </Variants>
 
-If you do not need the plugins, Docker can also build straight from GitHub, without a clone:
-
-```sh
-docker build -t nilavtalukdar1/endprobe https://github.com/nilavtalukdar06/endprobe.git
-```
-
-## Connect your client
-
-Continue with the page for your client:
-
-- [Claude Code](/docs/integrations/claude-code)
-- [Codex](/docs/integrations/codex)
-- [Cursor](/docs/integrations/cursor)
-- [VS Code](/docs/integrations/vs-code)
-- [Another MCP client](/docs/integrations/other-clients)
+To use your copy of the plugins, give the folder in place of the repository, as in `claude plugin marketplace add ./`.
 
 ## Updating
 
-Update the server, then restart your MCP client. If you use a plugin, run `git pull` in the cloned folder too.
+| Installed as       | To update                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| Docker image       | `docker pull nilavtalukdar1/endprobe`                                              |
+| Your own build     | Run `git pull`, then build it again                                                |
+| Claude Code plugin | [Update the plugin](/docs/integrations/claude-code#as-a-plugin) and pull the image |
 
-<Variants>
-<Variant of="docker">
+Then restart your client. Your data is kept, and the database is upgraded if needed. The server makes a copy of the database before an upgrade.
 
-If you downloaded the image:
+## Moving from api-testing
 
-```sh
-docker pull nilavtalukdar1/endprobe:latest
-```
+The server and plugin were called `api-testing` before version 0.2.0, and kept their data in a Docker volume called `api-testing-data`. To move:
 
-If you built it, run these in the cloned folder:
-
-```sh
-git pull
-docker build -t nilavtalukdar1/endprobe .
-```
-
-</Variant>
-<Variant of="native">
-
-Run these in the cloned folder:
+1. Close your MCP clients and [update](#updating).
+2. Copy your data. The old volume is not changed:
 
 ```sh
-git pull
-cargo build --release
+docker run --rm --entrypoint cp -v api-testing-data:/old:ro -v endprobe-data:/data nilavtalukdar1/endprobe -a /old/. /data/
 ```
 
-</Variant>
-</Variants>
+3. Remove the old installation. For the Claude Code plugin:
 
-Your data is kept, and the database is upgraded if needed. The server makes a copy of the database before an upgrade.
+```sh
+claude plugin uninstall api-testing@api-testing-mcp
+claude plugin marketplace remove api-testing-mcp
+```
+
+If you added the server yourself, use `claude mcp remove api-testing` or `codex mcp remove api-testing`.
+
+4. Install `endprobe` in [your client](/docs/integrations/claude-code), and rename the tools in your permission settings.
+
+The settings variables now start with `ENDPROBE_`. The old names, which start with `API_TESTING_MCP_`, still work.

@@ -3,6 +3,20 @@ title: Changelog
 description: What changed, newest first
 ---
 
+## 0.2.0
+
+- **One name:** the server, plugin, program and data volume are now called `endprobe`, not `api-testing` or `api-testing-mcp`. [Copy your data](/docs/installation#moving-from-api-testing) when you update. The old settings variables still work
+- **Commands and skills:** [seven commands](/docs/integrations/commands), such as `/endprobe:test`, and an agent that runs a whole test session
+- **More integrations:** an extension for [Gemini CLI](/docs/integrations/gemini-cli), settings for [Claude Desktop](/docs/integrations/claude-desktop), and install links for [Cursor](/docs/integrations/cursor) and [VS Code](/docs/integrations/vs-code)
+- **No clone needed:** the plugins install from GitHub, and download the Docker image when it is first used
+- **Prompts and resources:** the server offers both to [every client](/docs/integrations/commands#prompts)
+- **Local documents:** `discover_api` reads an OpenAPI document from a file in your project, or from its text. With Docker, [mount the project](/docs/operations/configuration#files) first
+- **File uploads:** requests and generated tests can send [multipart forms](/docs/testing/writing-tests#upload-files)
+- **GraphQL:** [read a schema](/docs/testing/graphql), send queries and generate tests
+- **Load testing:** [repeat a test case](/docs/testing/load-testing) with several users, and measure response times and errors
+
+The database is upgraded when the server starts, after a copy is made.
+
 ## 0.1.0
 
 The first version. The Docker image is on [Docker Hub](https://hub.docker.com/r/nilavtalukdar1/endprobe) for amd64 and arm64. See [Installation](/docs/installation).

@@ -4,19 +4,24 @@ import { dockerRun } from "~/lib/site";
 
 const options = [
   {
-    title: "Pull",
-    command: "docker",
-    rest: " pull nilavtalukdar1/endprobe",
-  },
-  {
     title: "Claude Code",
     command: "claude",
-    rest: ` mcp add --scope user api-testing -- ${dockerRun}`,
+    rest: " plugin marketplace add nilavtalukdar06/endprobe && claude plugin install endprobe@endprobe",
   },
   {
     title: "Codex",
     command: "codex",
-    rest: ` mcp add api-testing -- ${dockerRun}`,
+    rest: " plugin marketplace add nilavtalukdar06/endprobe && codex plugin add endprobe@endprobe",
+  },
+  {
+    title: "Gemini CLI",
+    command: "gemini",
+    rest: " extensions install https://github.com/nilavtalukdar06/endprobe",
+  },
+  {
+    title: "Docker",
+    command: "docker",
+    rest: dockerRun.replace("docker", ""),
   },
   {
     title: "Prompt",
@@ -27,7 +32,10 @@ const options = [
 
 export function InstallBox() {
   return (
-    <Tabs defaultValue="Pull" className="gap-0 border border-line-strong">
+    <Tabs
+      defaultValue="Claude Code"
+      className="gap-0 border border-line-strong"
+    >
       <TabsList
         variant="line"
         className="h-8.75! w-full scrollbar-none justify-start gap-8 overflow-x-auto border-b border-line-strong px-4 py-0"

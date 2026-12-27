@@ -1,0 +1,34 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.nilavtalukdar06/endprobe",
+  "title": "Endprobe",
+  "description": "Discover, test, load test and analyze REST and GraphQL APIs",
+  "version": "0.2.0",
+  "repository": {
+    "url": "https://github.com/nilavtalukdar06/endprobe",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "docker.io/nilavtalukdar1/endprobe:0.2.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--add-host",
+          "value": "host.docker.internal:host-gateway",
+          "description": "Lets the server reach APIs on this computer"
+        },
+        {
+          "type": "named",
+          "name": "-v",
+          "value": "endprobe-data:/data",
+          "description": "Keeps APIs, test suites and results"
+        }
+      ]
+    }
+  ]
+}

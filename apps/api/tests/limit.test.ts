@@ -132,7 +132,7 @@ test("common secrets are hidden and normal text is not", () => {
   for (const text of [
     "How do I set a Bearer token with configure_auth?",
     "Use http://host.docker.internal:8000/docs",
-    "mcp__plugin_api-testing_api-testing__list_apis",
+    "mcp__plugin_endprobe_endprobe__list_apis",
   ]) {
     expect(redact(text)).toBe(text);
   }

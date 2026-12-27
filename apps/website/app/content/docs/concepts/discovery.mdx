@@ -3,7 +3,7 @@ title: Discovery
 description: How the server learns what your API can do
 ---
 
-`discover_api` reads the API's OpenAPI 3.x or Swagger 2.0 document, in JSON or YAML, and stores its endpoints. The generation tools and contract checks need this first.
+`discover_api` reads the API's OpenAPI 3.x or Swagger 2.0 document, in JSON or YAML, and stores its endpoints. The generation tools and contract checks need this first. For a GraphQL API, see [GraphQL](/docs/testing/graphql).
 
 ## Where it looks
 
@@ -19,6 +19,15 @@ It uses the URL you give, or the one saved with the API. Without either, it trie
 
 These cover the defaults of many frameworks. If the document needs a login, the API's [configured auth](/docs/concepts/authentication) is used. A document can be up to 20 MB.
 
+## Files and text
+
+If your API does not publish its document, give one of these instead:
+
+- **`spec_path`**: a file in your project, such as `docs/openapi.yaml`. With Docker, [mount the project](/docs/operations/configuration#files) first
+- **`spec_document`**: the text of the document itself
+
+Only one file is read. If it refers to other files with `$ref`, the result lists them, and you can bundle them into one document first.
+
 ## Look around
 
 | Tool               | Shows                                                            |
@@ -29,7 +38,7 @@ These cover the defaults of many frameworks. If the document needs a login, the 
 
 ## Refresh after a change
 
-`refresh_api_schema` fetches the document again and reports which endpoints were added, removed or changed. Your saved suites stay as they are, so ask the agent to update the tests that the changes affect.
+`refresh_api_schema` reads the document again, from its URL or file, and reports which endpoints were added, removed or changed. Your saved suites stay as they are, so ask the agent to update the tests that the changes affect.
 
 > [!TIP]
 > Better documents make better tests. Limits such as `minimum`, `maxLength` and `enum` each become an edge case, and declared security makes an endpoint eligible for security tests.

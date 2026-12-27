@@ -69,7 +69,9 @@ pub struct RequestSpec {
     #[schemars(description = "Query parameters")]
     #[serde(default)]
     pub params: Option<Params>,
-    #[schemars(description = "Object or array sent as JSON; string as is")]
+    #[schemars(
+        description = "Object or array sent as JSON; string as is. With a Content-Type header of multipart/form-data, an object of fields, where a file is {\"$file\": {\"path\": \"a.png\"}} or has content or content_base64 in place of path, and optionally filename and content_type"
+    )]
     #[serde(default)]
     pub body: Value,
     #[schemars(description = "Use this API's base URL, auth and {{variables}}")]

@@ -1,8 +1,11 @@
 mod analysis;
 mod discovery;
 mod export;
+mod extras;
 mod generation;
+mod graphql;
 mod lifecycle;
+mod load;
 mod management;
 mod migrations;
 mod mock;
@@ -11,4 +14,5 @@ mod restart;
 mod runs;
 mod support;
 mod tools;
+mod uploads;
 mod validation;

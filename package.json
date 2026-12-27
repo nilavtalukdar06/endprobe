@@ -1,5 +1,5 @@
 {
-  "name": "api-testing-mcp",
+  "name": "endprobe",
   "private": true,
   "license": "MIT",
   "workspaces": [
@@ -9,6 +9,7 @@
     "build": "npm run build --workspace website",
     "dev": "npm run dev --workspace website",
     "format": "npm run format --workspace website",
-    "typecheck": "npm run typecheck --workspace website"
+    "typecheck": "npm run typecheck --workspace website",
+    "integrations": "node scripts/integrations.mjs"
   }
 }

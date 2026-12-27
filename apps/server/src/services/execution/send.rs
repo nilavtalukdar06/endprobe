@@ -1,17 +1,21 @@
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use chrono::{NaiveDateTime, Utc};
 use encoding_rs::{Encoding, UTF_8};
+use reqwest::Client;
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, HeaderMap, HeaderValue, SET_COOKIE};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::auth::fetch_oauth2_token;
+use super::auth::{OAuth2, fetch_oauth2_token};
 use super::prepare::PreparedRequest;
 use crate::server::network;
+use crate::services::background::lock;
 use crate::services::http::{NetworkError, client, header_map, read_body};
 
 pub const TIMEOUT: Duration = Duration::from_secs(30);
+const TOKEN_LIFETIME: Duration = Duration::from_secs(20);
 const MAX_BODY_BYTES: usize = 1024 * 1024;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -27,13 +31,63 @@ pub struct Outcome {
     pub status_code: Option<i64>,
     pub response: Response,
     pub duration_ms: Option<i64>,
+    pub latency_ms: Option<f64>,
     pub error: Option<String>,
 }
 
+pub struct Sending<'a> {
+    pub timeout: Duration,
+    pub max_body: usize,
+    pub client: Option<&'a Client>,
+    pub token: Option<&'a SharedToken>,
+}
+
+#[derive(Default)]
+pub struct SharedToken(Mutex<Option<(String, Instant)>>);
+
+impl SharedToken {
+    fn get(&self, credentials: &OAuth2, timeout: Duration) -> Result<String, NetworkError> {
+        let mut held = lock(&self.0);
+        if let Some((token, fetched_at)) = &*held
+            && fetched_at.elapsed() < TOKEN_LIFETIME
+        {
+            return Ok(token.clone());
+        }
+        let token = fetch_oauth2_token(credentials, timeout)?;
+        *held = Some((token.clone(), Instant::now()));
+        Ok(token)
+    }
+}
+
+impl Default for Sending<'_> {
+    fn default() -> Self {
+        Sending {
+            timeout: TIMEOUT,
+            max_body: MAX_BODY_BYTES,
+            client: None,
+            token: None,
+        }
+    }
+}
+
 pub fn send_request(prepared: &mut PreparedRequest, timeout: Duration) -> Outcome {
+    send_with(
+        prepared,
+        &Sending {
+            timeout,
+            ..Sending::default()
+        },
+    )
+}
+
+pub fn send_with(prepared: &mut PreparedRequest, sending: &Sending<'_>) -> Outcome {
     let mut outcome = Outcome::default();
     if let Some(credentials) = &prepared.oauth2 {
-        match fetch_oauth2_token(credentials, timeout) {
+        let token = match sending.token {
+            Some(shared) => shared.get(credentials, sending.timeout),
+            None => fetch_oauth2_token(credentials, sending.timeout),
+        };
+        match token {
             Ok(token) => {
                 prepared.set_header("Authorization", format!("Bearer {token}"));
                 prepared.secrets.insert(token);
@@ -45,26 +99,32 @@ pub fn send_request(prepared: &mut PreparedRequest, timeout: Duration) -> Outcom
         }
     }
     let started = Instant::now();
-    if let Err(error) = network().block_on(exchange(prepared, timeout, &mut outcome)) {
+    if let Err(error) = network().block_on(exchange(prepared, sending, &mut outcome)) {
         outcome.error = Some(error.to_string());
     }
-    outcome.duration_ms = Some((started.elapsed().as_secs_f64() * 1000.0).round() as i64);
+    let elapsed = started.elapsed().as_secs_f64() * 1000.0;
+    outcome.latency_ms = Some(elapsed);
+    outcome.duration_ms = Some(elapsed.round() as i64);
     outcome
 }
 
 async fn exchange(
     prepared: &PreparedRequest,
-    timeout: Duration,
+    sending: &Sending<'_>,
     outcome: &mut Outcome,
 ) -> Result<(), NetworkError> {
-    let deadline = Instant::now() + timeout;
+    let deadline = Instant::now() + sending.timeout;
     let method = reqwest::Method::from_bytes(prepared.method.as_bytes())
         .map_err(|_| NetworkError::new("LocalProtocolError", "Illegal method"))?;
     let headers = prepared
         .headers
         .iter()
         .map(|(name, value)| (name.as_str(), value.as_str()));
-    let mut request = client(timeout, 0)?
+    let client = match sending.client {
+        Some(client) => client.clone(),
+        None => client(sending.timeout, 0)?,
+    };
+    let mut request = client
         .request(method, &prepared.url)
         .headers(header_map(headers)?);
     if let Some(content) = prepared
@@ -83,7 +143,7 @@ async fn exchange(
     let host = response.url().host_str().unwrap_or_default().to_string();
     outcome.response.cookies = cookies(response.headers(), &host);
     let content_type = response.headers().get(CONTENT_TYPE).map(header_text);
-    let (body, truncated) = read_body(response, MAX_BODY_BYTES, Some(deadline)).await?;
+    let (body, truncated) = read_body(response, sending.max_body, Some(deadline)).await?;
     outcome.response.truncated = truncated;
     outcome.response.body = decode(&body, content_type.as_deref());
     Ok(())

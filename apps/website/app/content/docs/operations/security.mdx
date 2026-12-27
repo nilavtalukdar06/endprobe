@@ -19,11 +19,15 @@ Very short values, below six characters, are not masked in responses, because th
 
 ## The encryption key
 
-The key sits next to the database by default. Anyone who can read the data folder can decrypt the secrets. To keep them apart, supply the key in [`API_TESTING_MCP_SECRET_KEY`](/docs/operations/configuration).
+The key sits next to the database by default. Anyone who can read the data folder can decrypt the secrets. To keep them apart, supply the key in [`ENDPROBE_SECRET_KEY`](/docs/operations/configuration).
 
 ## Credentials stay on their server
 
 Stored credentials are sent only to the environment's own server, and requests do not follow redirects. Moving an environment to another server needs [an explicit choice](/docs/concepts/environments#move-an-environment) about its secrets.
+
+## Files stay in your project
+
+The server reads files from [one folder](/docs/operations/configuration#files) only, and never its own database or key. The Claude Code plugin and the Gemini CLI extension give it read-only access to the project you are in. Any other file in that folder can be uploaded if a request asks for it, including one like `.env`. Check the paths in a request before you approve it.
 
 ## Responses are untrusted input
 

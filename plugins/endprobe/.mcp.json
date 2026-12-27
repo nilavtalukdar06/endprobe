@@ -1,15 +1,18 @@
 {
   "mcpServers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
         "-i",
         "--rm",
-        "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
+        "-v",
+        "${CLAUDE_PROJECT_DIR}:/workspace:ro",
+        "-e",
+        "ENDPROBE_PROMPTS=off",
         "nilavtalukdar1/endprobe"
       ]
     }

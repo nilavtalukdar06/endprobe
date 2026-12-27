@@ -5,12 +5,16 @@ description: An MCP server that lets AI coding agents test backend APIs
 
 Endprobe gives your coding agent the tools to test a backend. It reads the API's OpenAPI or Swagger document, generates test cases, runs them, explains the failures and compares runs to find regressions.
 
-In MCP clients, the server and plugin are listed as `api-testing`.
+In MCP clients, the server and plugin are listed as `endprobe`. If you installed it as `api-testing`, see [how to move](/docs/installation#moving-from-api-testing).
 
 It works with:
 
-- **Claude Code and Codex**, with a plugin for each
+- **Claude Code and Codex**, with a plugin that adds commands and skills
+- **Gemini CLI**, with an extension, and **Claude Desktop**, with a settings file
+- **Cursor and VS Code**, with an install link
 - **Any other MCP client** that can start a local server
+
+[Choose an integration](/docs/integrations/overview) compares them.
 
 It is a single Rust program with an embedded SQLite database. There is no account, no hosted service and no open port.
 
