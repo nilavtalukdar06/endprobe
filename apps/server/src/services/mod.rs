@@ -1,5 +1,6 @@
 pub mod analysis;
 pub mod apis;
+pub mod background;
 pub mod checks;
 pub mod coverage;
 pub mod discovery;
@@ -12,6 +13,7 @@ pub mod generation;
 pub mod graphql;
 pub mod history;
 pub mod http;
+pub mod load;
 pub mod openapi;
 pub mod runs;
 pub mod spec_fetcher;

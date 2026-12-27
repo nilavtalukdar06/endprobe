@@ -1,6 +1,6 @@
 use rusqlite::{Connection, params};
 
-use super::plan::{PlannedCase, RunPlan, plan_case};
+use super::plan::{RunPlan, plan_run};
 use super::results::{case_runs, get_execution};
 use super::runner::Target;
 use crate::bail;
@@ -36,23 +36,7 @@ fn create(
         params![execution_id, suite.id, environment.id, cases.len() as i64],
     )?;
 
-    let suite_cases = suite.test_cases(db)?;
-    let phase = |phase: Phase| -> Result<Vec<PlannedCase>> {
-        let others = suite_cases.iter().filter(|case| {
-            case.phase == phase
-                && case.is_enabled
-                && !cases.iter().any(|chosen| chosen.id == case.id)
-        });
-        others.map(|case| plan_case(db, case)).collect()
-    };
-    let plan = RunPlan {
-        setup: phase(Phase::Setup)?,
-        tests: cases
-            .iter()
-            .map(|case| plan_case(db, case))
-            .collect::<Result<_>>()?,
-        cleanup: phase(Phase::Cleanup)?,
-    };
+    let plan = plan_run(db, suite, cases)?;
     let target = Target {
         execution_id,
         api_id: api.id,

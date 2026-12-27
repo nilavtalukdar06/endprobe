@@ -16,6 +16,7 @@ mod environments;
 mod execution;
 mod export;
 mod graphql;
+mod load;
 pub mod registry;
 mod runs;
 mod testing;
@@ -33,6 +34,7 @@ pub fn register_tools() -> Registry {
     graphql::register(&mut tools);
     testing::register(&mut tools);
     runs::register(&mut tools);
+    load::register(&mut tools);
     validation::register(&mut tools);
     analysis::register(&mut tools);
     export::register(&mut tools);

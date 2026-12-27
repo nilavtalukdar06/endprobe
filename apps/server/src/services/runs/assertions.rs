@@ -163,6 +163,7 @@ mod tests {
         let outcome = Outcome {
             status_code: Some(200),
             duration_ms: Some(12),
+            latency_ms: Some(12.0),
             error: None,
             response: Response {
                 headers: json!({"x-a": "1"}).as_object().unwrap().clone(),

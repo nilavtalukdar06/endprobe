@@ -360,6 +360,18 @@ table!(TestExecution in "test_executions" {
     created_at: Time,
 });
 
+table!(LoadTest in "load_tests" {
+    id: Id,
+    test_case_id: Id,
+    environment_id: Id,
+    status: RunStatus,
+    settings: Value as Json,
+    summary: Value as Json,
+    error_message: Option<String>,
+    started_at: Option<Time>,
+    completed_at: Option<Time>,
+});
+
 table!(StepResult in "step_results" {
     id: Id,
     test_case_id: Id,
