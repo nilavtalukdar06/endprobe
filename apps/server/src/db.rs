@@ -15,6 +15,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0002",
         include_str!("../migrations/0002_test_case_phase.sql"),
     ),
+    (
+        "0003",
+        include_str!("../migrations/0003_graphql_schemas.sql"),
+    ),
 ];
 
 pub fn data_dir() -> &'static Path {
