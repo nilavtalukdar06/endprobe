@@ -14,4 +14,4 @@ export const site = {
 };
 
 export const dockerRun =
-  "docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe";
+  "docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe";

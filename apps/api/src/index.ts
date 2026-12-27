@@ -32,7 +32,7 @@ app.use("/chat", async (c, next) => {
   await next();
 });
 
-app.get("/", (c) => c.json({ name: "api-testing-mcp" }));
+app.get("/", (c) => c.json({ name: "endprobe" }));
 
 app.get("/health", (c) => c.json({ status: "ok" }));
 

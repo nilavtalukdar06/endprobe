@@ -12,7 +12,7 @@ Zed calls MCP servers context servers. Add this to your settings file, or use **
 ```json title="settings.json"
 {
   "context_servers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
@@ -21,7 +21,7 @@ Zed calls MCP servers context servers. Add this to your settings file, or use **
         "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }

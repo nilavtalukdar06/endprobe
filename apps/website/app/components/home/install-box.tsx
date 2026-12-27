@@ -11,12 +11,12 @@ const options = [
   {
     title: "Claude Code",
     command: "claude",
-    rest: ` mcp add --scope user api-testing -- ${dockerRun}`,
+    rest: ` mcp add --scope user endprobe -- ${dockerRun}`,
   },
   {
     title: "Codex",
     command: "codex",
-    rest: ` mcp add api-testing -- ${dockerRun}`,
+    rest: ` mcp add endprobe -- ${dockerRun}`,
   },
   {
     title: "Prompt",

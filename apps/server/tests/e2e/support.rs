@@ -22,7 +22,7 @@ pub struct DataDir(PathBuf);
 
 impl DataDir {
     pub fn new() -> DataDir {
-        let path = std::env::temp_dir().join(format!("api-testing-mcp-{}", Uuid::new_v4()));
+        let path = std::env::temp_dir().join(format!("endprobe-{}", Uuid::new_v4()));
         fs::create_dir(&path).unwrap();
         DataDir(path.canonicalize().unwrap())
     }
@@ -57,10 +57,10 @@ pub fn test_data(name: &str) -> PathBuf {
 }
 
 pub fn server(root: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_api-testing-mcp"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_endprobe"));
     command
         .env_clear()
-        .env("API_TESTING_MCP_DATA_DIR", root)
+        .env("ENDPROBE_DATA_DIR", root)
         .current_dir(root)
         .stdin(Stdio::null());
     command

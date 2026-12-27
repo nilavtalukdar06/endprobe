@@ -13,23 +13,25 @@ Inside Claude Code, started in the cloned folder:
 
 ```text title="Claude Code"
 /plugin marketplace add ./
-/plugin install api-testing@api-testing-mcp
+/plugin install endprobe@endprobe
 ```
 
 Or from a terminal:
 
 ```sh
 claude plugin marketplace add ./
-claude plugin install api-testing@api-testing-mcp
+claude plugin install endprobe@endprobe
 ```
 
 From another folder, give the path of the clone in place of `./`. Restart Claude Code, or run `/reload-plugins`, then check the connection with `/mcp`.
 
+Type `/endprobe` to start, with or without a request, such as `/endprobe test my orders API`. The menu shows it as `/endprobe:endprobe`, because Claude Code puts the plugin's name in front.
+
 To remove it:
 
 ```sh
-claude plugin uninstall api-testing@api-testing-mcp
-claude plugin marketplace remove api-testing-mcp
+claude plugin uninstall endprobe@endprobe
+claude plugin marketplace remove endprobe
 ```
 
 ## As an MCP server
@@ -38,14 +40,14 @@ claude plugin marketplace remove api-testing-mcp
 <Variant of="docker">
 
 ```sh
-claude mcp add --scope user api-testing -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v api-testing-data:/data nilavtalukdar1/endprobe
+claude mcp add --scope user endprobe -- docker run -i --rm --pull=never --add-host=host.docker.internal:host-gateway -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 </Variant>
 <Variant of="native">
 
 ```sh
-claude mcp add --scope user api-testing -- /absolute/path/to/api-testing-mcp
+claude mcp add --scope user endprobe -- /absolute/path/to/endprobe
 ```
 
 </Variant>
@@ -53,7 +55,7 @@ claude mcp add --scope user api-testing -- /absolute/path/to/api-testing-mcp
 
 `--scope user` makes the server available in all your projects. Leave it out to add it to the current project for yourself only.
 
-Check the result with `claude mcp list`, and remove it with `claude mcp remove api-testing`.
+Check the result with `claude mcp list`, and remove it with `claude mcp remove endprobe`.
 
 ## Share it with a team
 
@@ -62,7 +64,7 @@ To offer the server to everyone who works on a repository, commit a `.mcp.json` 
 ```json title=".mcp.json"
 {
   "mcpServers": {
-    "api-testing": {
+    "endprobe": {
       "command": "docker",
       "args": [
         "run",
@@ -71,7 +73,7 @@ To offer the server to everyone who works on a repository, commit a `.mcp.json` 
         "--pull=never",
         "--add-host=host.docker.internal:host-gateway",
         "-v",
-        "api-testing-data:/data",
+        "endprobe-data:/data",
         "nilavtalukdar1/endprobe"
       ]
     }
@@ -85,10 +87,10 @@ To let the server read files from the repository, add `"-v", "${CLAUDE_PROJECT_D
 
 Claude Code asks before it calls a tool. To allow tools in advance, add them to `permissions.allow` in your settings. Their names depend on how you installed the server:
 
-| Installed as | Tool name                                        |
-| ------------ | ------------------------------------------------ |
-| Plugin       | `mcp__plugin_api-testing_api-testing__list_apis` |
-| MCP server   | `mcp__api-testing__list_apis`                    |
+| Installed as | Tool name                                  |
+| ------------ | ------------------------------------------ |
+| Plugin       | `mcp__plugin_endprobe_endprobe__list_apis` |
+| MCP server   | `mcp__endprobe__list_apis`                 |
 
 Allow read-only tools first. The [tools page](/tools) marks what each one can do. Tools that send requests can change data in your API.
 

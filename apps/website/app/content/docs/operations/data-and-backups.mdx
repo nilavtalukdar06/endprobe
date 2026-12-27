@@ -17,9 +17,9 @@ The data folder holds:
 This also works to read a report:
 
 ```sh
-docker create --name api-testing-backup -v api-testing-data:/data nilavtalukdar1/endprobe
-docker cp api-testing-backup:/data ./api-testing-backup
-docker rm api-testing-backup
+docker create --name endprobe-backup -v endprobe-data:/data nilavtalukdar1/endprobe
+docker cp endprobe-backup:/data ./endprobe-backup
+docker rm endprobe-backup
 ```
 
 > [!WARNING]
@@ -30,7 +30,7 @@ docker rm api-testing-backup
 The server creates and upgrades the database when it starts, so an upgrade needs no extra step. To upgrade only, start the image without `-i`:
 
 ```sh
-docker run --rm -v api-testing-data:/data nilavtalukdar1/endprobe
+docker run --rm -v endprobe-data:/data nilavtalukdar1/endprobe
 ```
 
 ## Free up space

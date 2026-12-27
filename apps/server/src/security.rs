@@ -6,9 +6,10 @@ use fernet::Fernet;
 
 use crate::db::data_dir;
 use crate::error::Result;
+use crate::settings::setting;
 use crate::{bail, tool_error};
 
-const KEY_ENV_VAR: &str = "API_TESTING_MCP_SECRET_KEY";
+const KEY_ENV_VAR: &str = "ENDPROBE_SECRET_KEY";
 const KEY_FILE: &str = ".secret.key";
 
 fn key_path() -> PathBuf {
@@ -16,9 +17,7 @@ fn key_path() -> PathBuf {
 }
 
 fn load_or_create_key() -> Result<String> {
-    if let Ok(key) = std::env::var(KEY_ENV_VAR)
-        && !key.is_empty()
-    {
+    if let Some(key) = setting(KEY_ENV_VAR).and_then(|key| key.into_string().ok()) {
         return Ok(key);
     }
     let mut options = std::fs::OpenOptions::new();
