@@ -58,7 +58,7 @@ apps/api/           An HTTP API (Hono and Bun), deployed to Vercel
   scripts/          The local server, and indexing the documentation in Qdrant
   tests/            Tests for the routes, the chatbot and the indexing
 plugins/            The Claude Code, Codex and Cursor plugin, with the skills
-integrations/       Packages for Claude Desktop and OpenCode
+integrations/       Settings for OpenCode, and the Docker Hub page
 commands/           Gemini CLI commands, made from the skills
 scripts/            Makes the files for each client
 .claude-plugin/     Claude Code marketplace
@@ -288,14 +288,7 @@ A new skill must also be added to the list in `apps/server/src/prompts.rs`.
 
    The text for its page is in `integrations/docker-hub.md`.
 
-4. Push a tag. GitHub Actions builds the programs and the Claude Desktop extension,
-   and makes a draft release. Check it, then publish it:
-
-   ```sh
-   git tag v<version> && git push origin v<version>
-   ```
-
-5. Update the listing in the [MCP Registry](https://registry.modelcontextprotocol.io),
+4. Update the listing in the [MCP Registry](https://registry.modelcontextprotocol.io),
    which reads `server.json` and checks a label in the image:
 
    ```sh

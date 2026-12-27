@@ -88,14 +88,13 @@ and output. The server opens no network port.
 
 ## Installation
 
-You need [Docker](https://www.docker.com) running, except for Claude Desktop and the
-[native program](#native-program).
+You need [Docker](https://www.docker.com) running.
 
 | Client         | Install                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Claude Code    | [Plugin](#claude-code)                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Codex          | [Plugin](#codex)                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Claude Desktop | Open `endprobe.mcpb` from the [latest release](https://github.com/nilavtalukdar06/endprobe/releases/latest)                                                                                                                                                                                                                                                                                                                    |
+| Claude Desktop | [Settings file](#other-mcp-clients)                                                                                                                                                                                                                                                                                                                                                                                            |
 | Cursor         | [Install link](https://cursor.com/install-mcp?name=endprobe&config=eyJjb21tYW5kIjoiZG9ja2VyIiwiYXJncyI6WyJydW4iLCItaSIsIi0tcm0iLCItLWFkZC1ob3N0PWhvc3QuZG9ja2VyLmludGVybmFsOmhvc3QtZ2F0ZXdheSIsIi12IiwiZW5kcHJvYmUtZGF0YTovZGF0YSIsIm5pbGF2dGFsdWtkYXIxL2VuZHByb2JlIl19)                                                                                                                                                       |
 | VS Code        | [Install link](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522endprobe%2522%252C%2522command%2522%253A%2522docker%2522%252C%2522args%2522%253A%255B%2522run%2522%252C%2522-i%2522%252C%2522--rm%2522%252C%2522--add-host%253Dhost.docker.internal%253Ahost-gateway%2522%252C%2522-v%2522%252C%2522endprobe-data%253A%252Fdata%2522%252C%2522nilavtalukdar1%252Fendprobe%2522%255D%257D) |
 | Gemini CLI     | `gemini extensions install https://github.com/nilavtalukdar06/endprobe`                                                                                                                                                                                                                                                                                                                                                        |
@@ -173,36 +172,21 @@ The Docker options matter:
 | `--add-host=host.docker.internal:host-gateway` | Lets the server reach your computer on Linux                  |
 | `-v endprobe-data:/data`                       | Keeps your data. Without it, everything is lost on disconnect |
 
-### Native program
-
-Downloads for macOS, Linux and Windows are in the
-[releases](https://github.com/nilavtalukdar06/endprobe/releases), from version 0.2.0 on.
-For macOS and Linux:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/nilavtalukdar06/endprobe/main/install.sh | sh
-endprobe config claude
-```
-
-The second command prints the setup for a client: `claude`, `claude-desktop`, `codex`,
-`cursor`, `gemini`, `opencode`, `vscode` or `json`.
-
 ### Build it yourself
 
 ```sh
 git clone https://github.com/nilavtalukdar06/endprobe.git
 cd endprobe
 docker build -t nilavtalukdar1/endprobe .   # the image
-cargo build --release                       # or the program, with Rust 1.89 or newer
+cargo build --release                       # or the program, to work on the server
 ```
 
-The program is then `target/release/endprobe`. It keeps its data in the root of the
+The program needs Rust 1.89 or newer to build, and is then `target/release/endprobe`. It keeps its data in the root of the
 repository it was built from, unless you set [`ENDPROBE_DATA_DIR`](#configuration).
 
 ### Updating
 
-Run `docker pull nilavtalukdar1/endprobe`, or the install script again, and restart
-your client. For the Claude Code plugin, also run
+Run `docker pull nilavtalukdar1/endprobe` and restart your client. For the Claude Code plugin, also run
 `claude plugin marketplace update endprobe` and `claude plugin update endprobe@endprobe`.
 Your data is kept, and the database is upgraded if needed.
 

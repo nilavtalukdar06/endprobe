@@ -1,24 +1,11 @@
 ---
 title: Claude Desktop
-description: Install the extension, or add the server to the configuration file
+description: Add the server to the configuration file
 ---
 
-## As an extension
+## Add the server
 
-The extension holds the program itself, so it needs neither Docker nor a terminal.
-
-1. Download `endprobe.mcpb` from the [latest release](https://github.com/nilavtalukdar06/endprobe/releases/latest).
-2. In Claude Desktop, open **Settings**, then **Extensions**, and drag the file into the window. Double-clicking the file works too.
-3. Choose a **project folder** if Endprobe should read OpenAPI documents or upload files from it. It can read nothing outside that folder.
-
-> [!NOTE]
-> The download is available from release 0.2.0 on. It is for macOS and Windows.
-
-The program is not signed with a developer certificate, so your system may ask before it runs it the first time.
-
-## With Docker
-
-Open **Settings**, then **Developer**, and edit the configuration file:
+You need [Docker](https://www.docker.com) running. Open **Settings**, then **Developer**, and edit the configuration file:
 
 ```json title="claude_desktop_config.json"
 {
@@ -40,6 +27,10 @@ Open **Settings**, then **Developer**, and edit the configuration file:
 ```
 
 Restart Claude Desktop. The first start downloads the image, about 80 MB. If your client gives up waiting, run `docker pull nilavtalukdar1/endprobe` once and reconnect.
+
+## Files in your project
+
+To let the server read OpenAPI documents or upload files from a folder, see [Files](/docs/operations/configuration#files).
 
 ## Start with a prompt
 

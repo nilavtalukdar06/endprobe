@@ -10,7 +10,7 @@ Endprobe works with any client that can start a local MCP server. Some clients h
 | Client                                                                                                          | Install with  | Commands              | Reads project files                                     |
 | --------------------------------------------------------------------------------------------------------------- | ------------- | --------------------- | ------------------------------------------------------- |
 | [Claude Code](/docs/integrations/claude-code)                                                                   | Plugin        | `/endprobe:test`      | Yes                                                     |
-| [Claude Desktop](/docs/integrations/claude-desktop)                                                             | Extension     | Prompts menu          | The folder you choose                                   |
+| [Claude Desktop](/docs/integrations/claude-desktop)                                                             | Settings file | Prompts menu          | After [a setting](/docs/operations/configuration#files) |
 | [Codex](/docs/integrations/codex)                                                                               | Plugin        | Skills                | After [a setting](/docs/operations/configuration#files) |
 | [Cursor](/docs/integrations/cursor)                                                                             | Install link  | Prompts               | After [a setting](/docs/operations/configuration#files) |
 | [VS Code](/docs/integrations/vs-code)                                                                           | Install link  | Prompts               | After [a setting](/docs/operations/configuration#files) |
@@ -20,17 +20,14 @@ Endprobe works with any client that can start a local MCP server. Some clients h
 
 [Commands & Skills](/docs/integrations/commands) explains what the commands do.
 
-## Docker or the native program
+## Docker
 
-|                               | Docker                             | Native program                      |
-| ----------------------------- | ---------------------------------- | ----------------------------------- |
-| Needs                         | Docker, running                    | Nothing else                        |
-| Address of a local API        | `http://host.docker.internal:8000` | `http://localhost:8000`             |
-| Files it can read             | Only folders you mount             | The folder your client starts it in |
-| Kept apart from your computer | Yes                                | No                                  |
+Every integration runs the same Docker image, so Docker must be running.
 
-Choose Docker if you already use it, or want the server to see as little of your computer as possible. Otherwise the native program is simpler. The plugins and install buttons use Docker. The Claude Desktop extension holds the native program.
+- An API on your computer is at `http://host.docker.internal:8000`, not `http://localhost:8000`
+- The server can only read the folders you mount
+- The first start downloads the image, about 80 MB
 
 ## Use several clients
 
-Clients that use the same data folder share their APIs, suites and results, so you can write tests in one and run them from another. All Docker installs share the `endprobe-data` volume. The native program keeps its own data.
+Clients that use the same data folder share their APIs, suites and results, so you can write tests in one and run them from another. They all use the `endprobe-data` volume, unless you change it.
