@@ -3,7 +3,7 @@ title: Other Clients
 description: Connect any client that starts local MCP servers
 ---
 
-Any client that starts stdio servers will work. You need [Docker](https://www.docker.com), or the [native program](/docs/installation#native-program).
+Any client that starts stdio servers will work. You need [Docker](https://www.docker.com).
 
 ## Configuration
 
@@ -27,8 +27,6 @@ Most clients use this form:
   }
 }
 ```
-
-For the [native program](/docs/installation#native-program), run `endprobe config json`. It prints the settings with the right path.
 
 The first start downloads the image, about 80 MB. If your client gives up waiting, run `docker pull nilavtalukdar1/endprobe` once and reconnect.
 

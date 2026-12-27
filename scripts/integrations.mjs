@@ -117,11 +117,6 @@ files.set(
   }),
 );
 
-update("integrations/claude-desktop/manifest.json", (manifest) => {
-  manifest.version = version;
-  manifest.description = description;
-});
-
 files.set(
   "server.json",
   json({
