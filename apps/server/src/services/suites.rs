@@ -230,6 +230,10 @@ pub fn add_test_cases(
     summarize(db, suite)
 }
 
+pub fn describe_suite(db: &Connection, suite_id: Id) -> Result<TestSuiteSummary> {
+    summarize(db, get_suite(db, suite_id)?)
+}
+
 pub fn delete_test_suite(db: &Connection, suite_id: Id) -> Result<Deleted> {
     let suite = get_suite(db, suite_id)?;
     require_idle(db, suite_id)?;

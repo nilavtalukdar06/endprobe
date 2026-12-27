@@ -1,7 +1,10 @@
+mod cli;
 mod compat;
 mod db;
 mod error;
 mod models;
+mod prompts;
+mod resources;
 mod schemas;
 mod security;
 mod server;
@@ -12,6 +15,22 @@ mod tools;
 use error::Result;
 
 fn main() {
+    let arguments: Vec<_> = std::env::args_os()
+        .skip(1)
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
+    let program = std::env::current_exe().unwrap_or_else(|_| "endprobe".into());
+    match cli::action(&arguments, &program.to_string_lossy()) {
+        cli::Action::Serve => {}
+        cli::Action::Print(shown) => {
+            println!("{shown}");
+            return;
+        }
+        cli::Action::Refuse(problem) => {
+            eprintln!("{problem}");
+            std::process::exit(2);
+        }
+    }
     if let Err(error) = start() {
         eprintln!("endprobe could not start: {error}");
         std::process::exit(1);

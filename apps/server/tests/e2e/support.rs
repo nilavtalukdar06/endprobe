@@ -77,8 +77,13 @@ pub struct Client {
 
 impl Client {
     pub fn start(root: &Path) -> Client {
+        Client::with_settings(root, &[])
+    }
+
+    pub fn with_settings(root: &Path, settings: &[(&str, &str)]) -> Client {
         let log = root.join(format!("server-{}.log", Uuid::new_v4()));
         let mut child = server(root)
+            .envs(settings.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(File::create(&log).unwrap())
@@ -125,6 +130,14 @@ impl Client {
 
     #[track_caller]
     pub fn request(&self, method: &str, params: Value) -> Value {
+        match self.try_request(method, params) {
+            Ok(result) => result,
+            Err(error) => panic!("{method}: {error}"),
+        }
+    }
+
+    #[track_caller]
+    pub fn try_request(&self, method: &str, params: Value) -> Result<Value, Value> {
         let id = self.last_id.get() + 1;
         self.last_id.set(id);
         self.send(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
@@ -134,8 +147,10 @@ impl Client {
                 .recv_timeout(Duration::from_secs(60))
                 .unwrap_or_else(|error| panic!("no answer to {method}: {error}"));
             if message["id"] == id {
-                assert!(message["error"].is_null(), "{method}: {message}");
-                return message["result"].take();
+                if !message["error"].is_null() {
+                    return Err(message["error"].take());
+                }
+                return Ok(message["result"].take());
             }
         }
     }
