@@ -25,6 +25,10 @@ The key sits next to the database by default. Anyone who can read the data folde
 
 Stored credentials are sent only to the environment's own server, and requests do not follow redirects. Moving an environment to another server needs [an explicit choice](/docs/concepts/environments#move-an-environment) about its secrets.
 
+## Files stay in your project
+
+The server reads files from [one folder](/docs/operations/configuration#files) only, and never its own database or key. Any other file in that folder can be uploaded if a request asks for it, including one like `.env`. Check the paths in a request before you approve it.
+
 ## Responses are untrusted input
 
 An API's response reaches your agent, and could contain text that tries to instruct it. Be careful with APIs you do not control.

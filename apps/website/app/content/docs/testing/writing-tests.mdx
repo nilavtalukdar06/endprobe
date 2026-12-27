@@ -56,6 +56,24 @@ Your agent can write test cases itself and pass them to `save_test_suite` or `ad
 
 Steps run in order. When one fails, the rest of the case is skipped.
 
+## Upload files
+
+Set the `Content-Type` header to `multipart/form-data` and give the body as an object of fields. A file is an object with the key `$file`:
+
+```json title="Request with a file"
+{
+  "method": "POST",
+  "url": "/photos",
+  "headers": { "Content-Type": "multipart/form-data" },
+  "body": {
+    "title": "Sea",
+    "photo": { "$file": { "path": "fixtures/sea.png" } }
+  }
+}
+```
+
+In place of `path`, a file can have `content` (text) or `content_base64`. `filename` and `content_type` are optional. A list sends the field several times. Paths are relative to your project. With Docker, [mount it](/docs/operations/configuration#files) first.
+
 ## Change saved tests
 
 `update_test_case` changes a saved case. Fields you leave out stay as they are. Pass `is_enabled: false` to skip a case without deleting it. Past results of steps and assertions that you remove are deleted.

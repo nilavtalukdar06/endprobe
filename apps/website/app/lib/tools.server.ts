@@ -88,6 +88,13 @@ const areas = [
       "execute_request execute_batch_requests configure_auth set_request_variables delete_request_variable extract_response_variables get_execution_details",
   },
   {
+    slug: "graphql",
+    title: "GraphQL",
+    description: "Read a GraphQL schema, send queries and generate tests.",
+    tools:
+      "discover_graphql_schema list_graphql_operations execute_graphql generate_graphql_tests",
+  },
+  {
     slug: "writing-tests",
     title: "Writing Tests",
     description:
@@ -101,6 +108,13 @@ const areas = [
     description: "Run suites and single cases, and look up past runs.",
     tools:
       "run_test_suite run_test_case run_test_scenario rerun_failed_tests stop_test_execution get_test_results list_test_executions clear_history",
+  },
+  {
+    slug: "load-testing",
+    title: "Load Testing",
+    description:
+      "Repeat a test case with several users and measure how the API copes.",
+    tools: "run_load_test get_load_test_results list_load_tests stop_load_test",
   },
   {
     slug: "validation",

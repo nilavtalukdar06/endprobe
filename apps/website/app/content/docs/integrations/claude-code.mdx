@@ -79,6 +79,8 @@ To offer the server to everyone who works on a repository, commit a `.mcp.json` 
 }
 ```
 
+To let the server read files from the repository, add `"-v", "${CLAUDE_PROJECT_DIR:-.}:/workspace:ro"` before the image name.
+
 ## Permissions
 
 Claude Code asks before it calls a tool. To allow tools in advance, add them to `permissions.allow` in your settings. Their names depend on how you installed the server:
@@ -89,3 +91,7 @@ Claude Code asks before it calls a tool. To allow tools in advance, add them to 
 | MCP server   | `mcp__api-testing__list_apis`                    |
 
 Allow read-only tools first. The [tools page](/tools) marks what each one can do. Tools that send requests can change data in your API.
+
+## Files in your project
+
+To read an OpenAPI document from your project or upload files from it, the server needs access to the folder. See [Files](/docs/operations/configuration#files).

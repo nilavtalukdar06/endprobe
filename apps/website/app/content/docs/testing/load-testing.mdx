@@ -1,0 +1,44 @@
+---
+title: Load Testing
+description: Repeat a test case with many users and measure how the API copes
+---
+
+`run_load_test` repeats one saved test case with several virtual users at the same time. Ask for it in plain words:
+
+> Load test the "create and read an order" case with 20 users for a minute. The 95th percentile should stay under 300 ms.
+
+> [!WARNING]
+> A load test sends as many requests as it can. Never point it at production, or at a server you do not have permission to load.
+
+## Settings
+
+| Setting                   | Purpose                                                  | Default  |
+| ------------------------- | -------------------------------------------------------- | -------- |
+| `virtual_users`           | Users that repeat the case at the same time, up to 50    | 5        |
+| `duration_seconds`        | How long to run, up to 300                               | 10       |
+| `ramp_up_seconds`         | Time over which the users start, as part of the duration | 0        |
+| `max_requests_per_second` | Limit for all users together                             | No limit |
+| `thresholds`              | What counts as a pass                                    | None     |
+
+Thresholds are `p95_ms`, `p99_ms`, `max_error_rate` and `min_requests_per_second`. The result says whether each one was met.
+
+## What happens
+
+1. The suite's [setup cases](/docs/testing/setup-and-cleanup) run once. If one fails, no load is sent.
+2. Each user repeats the case. When a step fails, that user starts the case again.
+3. The cleanup cases run once, even if you stop the test.
+
+A case that creates records creates one each time it is repeated. Let the case delete them itself in a last step, because cleanup cases do not see values from single repetitions.
+
+## The result
+
+- Requests per second, the share of failed requests, and counts for each status
+- Response times: average, 50th, 90th, 95th and 99th percentile, and the slowest
+- The same figures for each step, and a timeline
+- The most common errors
+
+A request counts as failed if it gets no response or an assertion fails. Single requests and responses are not kept.
+
+The load comes from your own computer, so its limits are part of the measurement. This is good for finding slow endpoints and comparing versions, not for proving how much traffic a production system can take.
+
+`get_load_test_results` and `list_load_tests` show past tests, and `stop_load_test` ends a running one. Only one can run at a time.
