@@ -7,7 +7,7 @@
   "license": "MIT",
   "keywords": ["api", "testing", "openapi", "mcp"],
   "skills": "./skills/",
-  "mcpServers": "./.mcp.json",
+  "mcpServers": "./.mcp.codex.json",
   "interface": {
     "displayName": "Endprobe",
     "shortDescription": "Test backend APIs from their OpenAPI documents",
