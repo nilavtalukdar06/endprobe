@@ -1,5 +1,5 @@
 use std::cmp::Reverse;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::sync::LazyLock;
 
 use indexmap::IndexMap;
@@ -7,8 +7,8 @@ use regex::Regex;
 use serde_json::{Map, Value};
 
 use super::builder::{
-    PATH_PARAMETER, body_assertions, build_baseline, is_credential, placeholder, success_status,
-    variable_name,
+    PATH_PARAMETER, body_assertions, build_baseline, is_credential, placeholder, status_assertion,
+    success_status, variable_name,
 };
 use super::context::EndpointContext;
 use super::sampling::{flatten, property, schema_type};
@@ -34,7 +34,26 @@ const LOGIN_WORDS: [&str; 3] = ["login", "signin", "authenticate"];
 const SIGNUP_WORDS: [&str; 2] = ["signup", "register"];
 const STOP_WORDS: &str =
     "a an the to of for with and new my their his her its that this it in on by user's all";
-const TOKEN_FIELDS: [&str; 5] = ["access_token", "accessToken", "token", "jwt", "id_token"];
+const TOKEN_FIELDS: [&str; 11] = [
+    "access_token",
+    "accessToken",
+    "token",
+    "jwt",
+    "auth_token",
+    "authToken",
+    "session_token",
+    "sessionToken",
+    "bearer_token",
+    "id_token",
+    "idToken",
+];
+const ANY_TOKEN: &str = "body.access_token || body.accessToken || body.token || body.jwt || \
+    body.data.access_token || body.data.accessToken || body.data.token || body.session.token || \
+    body.data.session.token || body.tokens.access";
+const MAX_TOKEN_DEPTH: usize = 5;
+
+static SIGN_UP_PATH: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)/(?:sign[-_]?up|register|registration)$").unwrap());
 
 static EXPLICIT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(/[^\s,;]*)").unwrap()
@@ -131,7 +150,7 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn resources(path: &str) -> Vec<String> {
+pub fn resources(path: &str) -> Vec<String> {
     path.split('/')
         .filter(|segment| !segment.starts_with('{'))
         .flat_map(words)
@@ -277,6 +296,50 @@ fn find_field(schema: &Value, names: &[&str]) -> Option<String> {
     })
 }
 
+fn find_token(schema: &Value) -> Option<String> {
+    let mut waiting = VecDeque::from([("body".to_string(), flatten(schema), 0)]);
+    while let Some((path, schema, depth)) = waiting.pop_front() {
+        let Some(properties) = schema.get("properties").and_then(Value::as_object) else {
+            continue;
+        };
+        if let Some(name) = TOKEN_FIELDS
+            .iter()
+            .find(|name| properties.contains_key(**name))
+        {
+            let found = property(&schema, name);
+            if found.contains_key("properties") {
+                waiting.push_front((format!("{path}.{name}"), found, depth + 1));
+                continue;
+            }
+            return Some(format!("{path}.{name}"));
+        }
+        for name in properties.keys().filter(|_| depth < MAX_TOKEN_DEPTH) {
+            let inner = property(&schema, name);
+            if inner.contains_key("properties") && !name.to_lowercase().contains("refresh") {
+                waiting.push_back((format!("{path}.{name}"), inner, depth + 1));
+            }
+        }
+    }
+    None
+}
+
+pub fn id_expression(context: &EndpointContext, resource: &str) -> Option<String> {
+    let (snake, camel) = (format!("{resource}_id"), format!("{resource}Id"));
+    let names = ["id", "_id", &snake, &camel, "uuid"];
+    let schema = context.success_schema();
+    if schema.is_null() {
+        return Some(format!(
+            "body.id || body.data.id || body.{resource}.id || body._id || body.{snake} || \
+             body.{camel}"
+        ));
+    }
+    find_field(schema, &names).or_else(|| {
+        let nested = property(&flatten(schema), resource);
+        let inner = find_field(&nested.into(), &names)?;
+        Some(inner.replacen("body", &format!("body.{resource}"), 1))
+    })
+}
+
 fn id_variables(context: &EndpointContext) -> IndexMap<String, (String, String)> {
     let mut found = IndexMap::new();
     let mut resource = "resource".to_string();
@@ -308,8 +371,6 @@ fn provide(
     if steps.iter().any(|step| step.extract.contains_key(variable)) {
         return true;
     }
-    let (snake, camel) = (format!("{resource}_id"), format!("{resource}Id"));
-    let names = ["id", &snake, &camel, "uuid"];
     for (step, matched) in steps.iter_mut().zip(matches).rev() {
         let operation = &matched.context.operation;
         if resources(&operation.path)
@@ -319,7 +380,7 @@ fn provide(
         {
             continue;
         }
-        let expression = match find_field(matched.context.success_schema(), &names) {
+        let expression = match id_expression(matched.context, resource) {
             Some(expression) => expression,
             None if operation.method == "POST" => {
                 let label = operation.label();
@@ -334,7 +395,7 @@ fn provide(
     false
 }
 
-fn referenced_resource(field: &str) -> Option<String> {
+pub fn referenced_resource(field: &str) -> Option<String> {
     let name = field
         .strip_suffix("_id")
         .or_else(|| field.strip_suffix("Id"))?;
@@ -367,9 +428,18 @@ pub fn build_workflow(
 
     let mut steps: Vec<StepSpec> = Vec::new();
     let mut token_available = false;
+    let mut account = Map::new();
+    let mut deleted: Vec<String> = Vec::new();
     for (number, matched) in matches.iter().enumerate() {
         let context = matched.context;
         let mut baseline = build_baseline(context);
+        let is_login = matched.is_login || baseline.is_login();
+        let is_sign_up = !is_login
+            && context.operation.method == "POST"
+            && (SIGN_UP_PATH.is_match(context.operation.path.trim_end_matches('/'))
+                || words(&matched.text)
+                    .iter()
+                    .any(|word| SIGNUP_WORDS.contains(&word.as_str())));
 
         for (name, (resource, variable)) in id_variables(context) {
             provide(&mut steps, &matches, &resource, &variable, &mut notes);
@@ -378,8 +448,10 @@ pub fn build_workflow(
 
         let fields = baseline.body.as_object().into_iter().flat_map(Map::keys);
         for name in fields.cloned().collect::<Vec<_>>() {
-            if is_credential(&name) {
-                baseline.body[&name] = placeholder(&name.to_lowercase()).into();
+            if is_login && is_credential(&name) {
+                let known = account.get(&name).cloned();
+                baseline.body[&name] =
+                    known.unwrap_or_else(|| placeholder(&name.to_lowercase()).into());
                 continue;
             }
             let Some(resource) = referenced_resource(&name) else {
@@ -397,33 +469,66 @@ pub fn build_workflow(
         }
 
         let public = !context.secured && context.operation.security.is_some();
-        if token_available && !public && !matched.is_login {
+        if token_available && !public && !is_login {
             baseline
                 .headers
                 .insert("Authorization".into(), "Bearer {{auth_token}}".into());
         }
 
-        let mut assertions = vec![success_status(context)];
-        assertions.extend(body_assertions(context));
+        if is_sign_up {
+            account.extend(baseline.body.as_object().cloned().unwrap_or_default());
+        }
+
+        let request = baseline.request(!is_login);
+        let is_gone = deleted.iter().any(|url| {
+            let rest = request.url.strip_prefix(url.as_str());
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        });
+        if request.method == "DELETE" && request.url.contains("{{") {
+            deleted.push(request.url.trim_end_matches('/').to_string());
+        }
+        let assertions = if is_gone {
+            vec![status_assertion([404, 410])]
+        } else {
+            let mut assertions = vec![success_status(context)];
+            assertions.extend(body_assertions(context));
+            assertions
+        };
         let mut extract = Map::new();
-        if matched.is_login {
-            match find_field(context.success_schema(), &TOKEN_FIELDS) {
+        if is_login || is_sign_up {
+            let schema = context.success_schema();
+            let in_cookie = |scheme: &Value| scheme["in"] == "cookie";
+            let uses_cookies = contexts
+                .iter()
+                .any(|context| context.schemes.iter().any(in_cookie));
+            let found = match schema.is_null() && is_login && !uses_cookies {
+                true => {
+                    notes.push(format!(
+                        "{} does not document its response, so the token is looked for in common \
+                         places. Correct the step's extract if it fails",
+                        context.label()
+                    ));
+                    Some(ANY_TOKEN.to_string())
+                }
+                false => find_token(schema),
+            };
+            match found {
                 Some(expression) => {
                     extract.insert("auth_token".into(), expression.into());
                     token_available = true;
                 }
-                None => {
-                    notes.push(format!(
-                        "No token found in the response of {}",
-                        context.label()
-                    ));
-                }
+                None if is_login => notes.push(format!(
+                    "No token found in the response of {}. Cookies it sets are sent with the \
+                     later steps",
+                    context.label()
+                )),
+                None => {}
             }
         }
         steps.push(StepSpec {
             name: format!("{}. {}", number + 1, matched.text),
             endpoint_id: Some(context.endpoint_id),
-            request: baseline.request(!matched.is_login),
+            request,
             extract,
             assertions,
             timeout_ms: None,

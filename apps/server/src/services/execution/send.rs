@@ -23,6 +23,8 @@ const MAX_BODY_BYTES: usize = 1024 * 1024;
 pub struct Response {
     pub headers: Map<String, Value>,
     pub cookies: Map<String, Value>,
+    #[serde(default)]
+    pub removed_cookies: Vec<String>,
     pub body: String,
     pub truncated: bool,
 }
@@ -172,7 +174,8 @@ fn note_head(response: &reqwest::Response, outcome: &mut Outcome) {
     outcome.status_code = Some(response.status().as_u16().into());
     outcome.response.headers = join_headers(response.headers());
     let host = response.url().host_str().unwrap_or_default().to_string();
-    outcome.response.cookies = cookies(response.headers(), &host);
+    (outcome.response.cookies, outcome.response.removed_cookies) =
+        cookies(response.headers(), &host);
 }
 
 async fn note_body(
@@ -206,8 +209,9 @@ fn join_headers(headers: &HeaderMap) -> Map<String, Value> {
         .collect()
 }
 
-fn cookies(headers: &HeaderMap, host: &str) -> Map<String, Value> {
+fn cookies(headers: &HeaderMap, host: &str) -> (Map<String, Value>, Vec<String>) {
     let mut cookies = Map::new();
+    let mut removed = Vec::new();
     for header in headers.get_all(SET_COOKIE) {
         let header = header_text(header);
         let mut parts = header.split(';').map(|part| {
@@ -237,11 +241,15 @@ fn cookies(headers: &HeaderMap, host: &str) -> Map<String, Value> {
         };
         if foreign || expired {
             cookies.shift_remove(name);
+            if expired && !foreign {
+                removed.push(name.to_string());
+            }
         } else {
+            removed.retain(|other| other != name);
             cookies.insert(name.to_string(), value.into());
         }
     }
-    cookies
+    (cookies, removed)
 }
 
 fn is_past(date: &str) -> bool {
@@ -285,7 +293,9 @@ mod tests {
             headers.append(SET_COOKIE, HeaderValue::from_static(cookie));
         }
         let kept = json!({"a": "2", "b": "x=y", "own": "1"});
-        assert_eq!(Value::from(cookies(&headers, "api.a.test")), kept);
+        let (found, removed) = cookies(&headers, "api.a.test");
+        assert_eq!(Value::from(found), kept);
+        assert_eq!(removed, ["gone", "old"]);
     }
 
     #[test]

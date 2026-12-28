@@ -568,14 +568,14 @@ fn graphql_subscription_tests_are_generated() {
         ["query", "subscription"]
     );
 
-    let all = c.ok("generate_graphql_tests", json!({"api_id": api}));
+    let all = c.drafts("generate_graphql_tests", json!({"api_id": api}));
     assert!(
         all["notes"]
             .to_string()
             .contains("Left out 1 subscriptions"),
         "{all}"
     );
-    let made = c.ok(
+    let made = c.drafts(
         "generate_graphql_tests",
         json!({"api_id": api, "operations": ["orderPaid"]}),
     );

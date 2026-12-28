@@ -28,6 +28,20 @@ A replaced value is text. Add `|json` when it is the whole value and should keep
 
 If `product_id` is `42`, the API receives the number `42`, not the text `"42"`.
 
+## Built-in variables
+
+These need no setting. Each value stays the same within one test case, and is new for the next case, run and load test iteration.
+
+| Variable           | Value                                               |
+| ------------------ | --------------------------------------------------- |
+| `{{$unique}}`      | 12 letters and digits                               |
+| `{{$unique:20}}`   | The same with another length. Short ones may repeat |
+| `{{$email}}`       | A new address at `example.com`                      |
+| `{{$uuid}}`        | A UUID                                              |
+| `{{$repeat:a:50}}` | A character, repeated that many times               |
+
+Use them for values that must be unique, such as the email of a sign-up.
+
 ## Set variables
 
 `set_request_variables` stores values on the active environment. They are treated as secret unless you pass `secret: false`, which suits plain IDs that you want to see in results. `delete_request_variable` removes one.
@@ -54,5 +68,8 @@ For a single request, `extract_response_variables` does the same and saves the v
 | `headers.location`      | A header, in any letter case |
 | `cookies.session`       | A cookie                     |
 | `status`                | The status code              |
+| `request.body.email`    | A value that this step sent  |
+
+Separate alternatives with `||`. The first one that exists is used, as in `body.token || body.data.access_token`.
 
 A name that contains dots goes in brackets and quotes, as in `body["user.name"]`.

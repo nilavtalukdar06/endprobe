@@ -9,6 +9,7 @@ use crate::error::Result;
 use crate::models::{Id, RunStatus, Time};
 use crate::services::background;
 use crate::services::execution::Variables;
+use crate::services::execution::templating::set_built_ins;
 
 #[derive(Clone, Copy)]
 pub struct Target {
@@ -108,6 +109,7 @@ fn run_case(
     variables: &mut Variables,
     even_if_stopped: bool,
 ) -> Result<Progress> {
+    set_built_ins(variables);
     let mut passed = true;
     for step in &case.steps {
         if !even_if_stopped && !is_running(target.execution_id)? {
@@ -142,6 +144,7 @@ fn run_tests(target: &Target, plan: &RunPlan, extracted: &mut Extracted) -> Resu
     for case in &plan.tests {
         let mut variables = extracted.shared.clone();
         let progress = run_case(target, case, &mut variables, false)?;
+        variables.retain(|name, _| !name.starts_with('$'));
         extracted.others.extend(variables);
         if progress == Progress::Stopped {
             return Ok(true);

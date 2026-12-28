@@ -14,6 +14,10 @@ const get = (node, path) => path.reduce((value, key) =>
 const header = (name) => pm.response.headers.has(name) ? pm.response.headers.get(name) : undefined;
 const typeOf = (value) => value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;";
 
+const SENT: &str = "\
+let sent;
+try { sent = JSON.parse(pm.variables.replaceIn(pm.request.body.raw)); } catch (e) { sent = null; }";
+
 fn js(text: &str) -> String {
     dumps(&text.into())
 }
@@ -35,6 +39,7 @@ fn value(source: &str, path: &str) -> Result<String> {
     Ok(match source {
         "headers" => format!("header({})", name()),
         "cookies" => format!("pm.cookies.get({})", name()),
+        "sent" => format!("get(sent, {})", dumps(&json!(segments))),
         _ => format!("get(body, {})", dumps(&json!(segments))),
     })
 }
@@ -87,8 +92,10 @@ pub fn test_script(assertions: &[Assertion], extract: &Map<String, Value>) -> Re
     } in assertions
     {
         let title = format!("{field} {operator} {}", dumps(expected_value));
-        let Some((source, path)) = split_root(field, &["status", "headers", "body", "duration_ms"])
-        else {
+        let Some((source, path)) = split_root(
+            field,
+            &["status", "headers", "cookies", "body", "duration_ms"],
+        ) else {
             let title = js(&title);
             parts.push(format!(
                 "pm.test({title}, () => pm.expect.fail('unknown field'));"
@@ -105,15 +112,27 @@ pub fn test_script(assertions: &[Assertion], extract: &Map<String, Value>) -> Re
     for (name, expression) in extract {
         let expression = text(expression);
         let roots = ["status", "headers", "cookies", "body", "$"];
-        let Some((source, path)) = split_root(expression.trim(), &roots) else {
+        let mut values = Vec::new();
+        for alternative in expression.split("||") {
+            let alternative = alternative.trim();
+            if let Some(path) = alternative.strip_prefix("request.body") {
+                if !parts.iter().any(|part| part == SENT) {
+                    parts.push(SENT.to_string());
+                }
+                values.push(value("sent", path)?);
+            } else if let Some((source, path)) = split_root(alternative, &roots) {
+                let source = if source == "$" { "body" } else { source };
+                values.push(value(source, path)?);
+            }
+        }
+        if values.is_empty() {
             continue;
-        };
-        let source = if source == "$" { "body" } else { source };
+        }
         parts.push(format!(
             "{{\n    const value = {};\n    if (value !== undefined && value !== null) \
              pm.collectionVariables.set({}, typeof value === 'string' ? value : \
              JSON.stringify(value));\n}}",
-            value(source, path)?,
+            values.join(" ?? "),
             js(name)
         ));
     }

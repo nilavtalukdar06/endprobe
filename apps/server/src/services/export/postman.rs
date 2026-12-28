@@ -20,10 +20,11 @@ use crate::services::execution::multipart::{file_of, is_multipart};
 use crate::services::execution::prepare::plain as plain_value;
 use crate::services::execution::records::current_secrets;
 use crate::services::execution::redaction::Redactor;
-use crate::services::execution::templating::PLACEHOLDER;
+use crate::services::execution::templating::{BUILT_IN, PLACEHOLDER};
 use crate::services::runs::plan::plan_case;
 use crate::services::suites::get_suite;
 
+const MAX_REPEATED: usize = 100_000;
 const SCHEMA: &str = "https://schema.getpostman.com/json/collection/v2.1.0/collection.json";
 
 static QUOTED_TYPED: LazyLock<Regex> = LazyLock::new(|| {
@@ -48,6 +49,40 @@ fn plain(text: &str) -> String {
             format!("{{{{{}}}}}", &found[1])
         })
         .into()
+}
+
+fn without_built_ins(value: &Value, sizes: &mut BTreeSet<usize>) -> Value {
+    map_strings(value, &mut |text| {
+        let replace = |found: &Captures<'_>| {
+            if let Some(name) = found.name("name") {
+                sizes.insert(0);
+                return format!("{{{{endprobe_{}}}}}", &name.as_str()[1..]);
+            }
+            let number = |name: &str| found.name(name)?.as_str().parse::<usize>().ok();
+            if let (Some(char), Some(times)) = (found.name("char"), number("times")) {
+                return char.as_str().repeat(times.min(MAX_REPEATED));
+            }
+            let size = number("size").unwrap_or_default();
+            sizes.insert(size);
+            format!("{{{{endprobe_unique_{size}}}}}")
+        };
+        BUILT_IN.replace_all(text, replace).into()
+    })
+}
+
+fn built_in_script(sizes: &BTreeSet<usize>) -> Vec<String> {
+    let sizes: Vec<_> = sizes.iter().filter(|size| **size > 0).collect();
+    let script = format!(
+        "const unique = 't' + Array.from({{length: 11}}, () =>
+    Math.floor(Math.random() * 36).toString(36)).join('');
+pm.collectionVariables.set('endprobe_unique', unique);
+pm.collectionVariables.set('endprobe_email', unique + '@example.com');
+pm.collectionVariables.set('endprobe_uuid', pm.variables.replaceIn('{{{{$guid}}}}'));
+for (const size of {}) pm.collectionVariables.set('endprobe_unique_' + size,
+    size > 12 ? unique.padEnd(size, 'a') : unique.slice(12 - size));",
+        json!(sizes)
+    );
+    script.split('\n').map(str::to_string).collect()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -353,6 +388,7 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
     for case in cases.into_iter().filter(|case| case.is_enabled) {
         let planned = plan_case(db, &case)?;
         let mut items = Vec::new();
+        let mut sizes = BTreeSet::new();
         for (step, record) in planned.steps.iter().zip(case.steps(db)?) {
             if !step.request["websocket"].is_null() {
                 notes.push(format!(
@@ -365,15 +401,40 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
             let script = test_script(&step.assertions, &step.extract)?;
             items.push(item(
                 &record.name,
-                &step.request,
+                &without_built_ins(&step.request, &mut sizes),
                 script,
                 &place,
                 &mut notes,
             ));
             extracted.extend(step.extract.keys().cloned());
         }
-        if items.is_empty() {
+        let Some(first) = items.first_mut() else {
             continue;
+        };
+        if !sizes.is_empty() {
+            let mut lines = built_in_script(&sizes);
+            let events = first["event"].as_array_mut().into_iter().flatten();
+            let own = events
+                .into_iter()
+                .find(|event| event["listen"] == "prerequest");
+            match own {
+                Some(own) => {
+                    let rest = own["script"]["exec"]
+                        .as_array()
+                        .cloned()
+                        .unwrap_or_default();
+                    let mut exec: Vec<Value> = lines.drain(..).map(Value::from).collect();
+                    exec.extend(rest);
+                    own["script"]["exec"] = exec.into();
+                }
+                None => {
+                    let script = json!({"listen": "prerequest",
+                                        "script": {"type": "text/javascript", "exec": lines}});
+                    if let Some(events) = first["event"].as_array_mut() {
+                        events.insert(0, script);
+                    }
+                }
+            }
         }
         request_count += items.len();
         has_workflow |= items.len() > 1;
@@ -453,7 +514,9 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
         request_count,
         variables_to_set: variables
             .into_iter()
-            .filter(|(name, value)| value.is_empty() && !extracted.contains(name))
+            .filter(|(name, value)| {
+                value.is_empty() && !extracted.contains(name) && !name.starts_with("endprobe_")
+            })
             .map(|(name, _)| name)
             .collect(),
         notes,

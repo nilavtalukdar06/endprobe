@@ -195,6 +195,23 @@ impl Client {
     }
 
     #[track_caller]
+    pub fn drafts(&self, tool: &str, arguments: Value) -> Value {
+        let made = self.ok(tool, arguments);
+        let mut full = json!({"test_cases": [], "notes": made["notes"]});
+        while made["total"].as_u64() > Some(0) {
+            let offset = list(&full["test_cases"]).len();
+            let page = json!({"ids": [made["batch_id"]], "offset": offset, "limit": 100});
+            let page = self.ok("get_generated_tests", page);
+            let cases = full["test_cases"].as_array_mut().unwrap();
+            cases.extend(list(&page["test_cases"]).iter().cloned());
+            if page["next_offset"].is_null() {
+                break;
+            }
+        }
+        full
+    }
+
+    #[track_caller]
     pub fn register(&self, name: &str, base_url: &str) -> Value {
         self.ok("register_api", json!({"name": name, "base_url": base_url}))["id"].take()
     }

@@ -20,9 +20,11 @@ pub fn parse_body(text: &str) -> Value {
 }
 
 fn resolve(field: &str, outcome: &Outcome) -> Result<Option<Value>> {
-    let Some((source, path)) = split_root(field, &["status", "headers", "body", "duration_ms"])
-    else {
-        bail!("field must start with status, headers, body or duration_ms");
+    let Some((source, path)) = split_root(
+        field,
+        &["status", "headers", "cookies", "body", "duration_ms"],
+    ) else {
+        bail!("field must start with status, headers, cookies, body or duration_ms");
     };
     let mut path = path.to_string();
     let node: Value = match source {
@@ -32,6 +34,7 @@ fn resolve(field: &str, outcome: &Outcome) -> Result<Option<Value>> {
             path = path.to_lowercase();
             outcome.response.headers.clone().into()
         }
+        "cookies" => outcome.response.cookies.clone().into(),
         _ => parse_body(&outcome.response.body),
     };
     Ok(walk_path(&node, &path).ok().cloned())
@@ -224,8 +227,8 @@ mod tests {
         let message = |field, operator, expected| check(field, operator, expected).2;
         assert_eq!(message("body.nope", Equals, json!(1)), "field is missing");
         assert_eq!(
-            message("cookies.a", Equals, json!(1)),
-            "could not evaluate: field must start with status, headers, body or duration_ms"
+            message("junk.a", Equals, json!(1)),
+            "could not evaluate: field must start with status, headers, cookies, body or duration_ms"
         );
         assert_eq!(
             message("body.s", LessThan, json!(1)),

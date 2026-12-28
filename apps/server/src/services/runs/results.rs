@@ -18,6 +18,8 @@ use crate::services::suites::get_suite;
 use crate::tool_error;
 
 const BODY_PREVIEW: usize = 500;
+const MAX_PASSED: usize = 20;
+const MAX_DETAILED: usize = 25;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(description = "How a test case did in one execution.")]
@@ -174,10 +176,20 @@ fn checks(db: &Connection, execution_id: Id) -> Result<HashMap<Id, Vec<Check>>> 
     Ok(checks)
 }
 
-pub fn describe_run(db: &Connection, execution_id: Id) -> Result<TestRunResult> {
+pub fn describe_run(db: &Connection, execution_id: Id, all_cases: bool) -> Result<TestRunResult> {
     let execution = get_execution(db, execution_id)?;
     let mut runs = case_runs(db, &execution)?;
     runs.sort_by_key(|run| run.status == CaseStatus::Passed);
+    let passed = runs
+        .iter()
+        .filter(|run| run.status == CaseStatus::Passed)
+        .count();
+    let passed_not_listed = match passed > MAX_PASSED && !all_cases {
+        true => passed,
+        false => 0,
+    };
+    runs.truncate(runs.len() - passed_not_listed);
+    let details_left_out = (runs.len() - (passed - passed_not_listed)).saturating_sub(MAX_DETAILED);
     Ok(TestRunResult {
         execution_id: execution.id,
         suite_id: execution.suite_id,
@@ -190,9 +202,12 @@ pub fn describe_run(db: &Connection, execution_id: Id) -> Result<TestRunResult> 
         not_run: execution.total_tests - execution.passed_tests - execution.failed_tests,
         started_at: execution.started_at,
         completed_at: execution.completed_at,
+        passed_not_listed,
+        details_left_out,
         test_cases: runs
             .into_iter()
-            .map(|run| CaseResult {
+            .enumerate()
+            .map(|(index, run)| CaseResult {
                 test_case_id: run.case.id,
                 name: run.case.name,
                 test_type: run.case.test_type,
@@ -200,6 +215,7 @@ pub fn describe_run(db: &Connection, execution_id: Id) -> Result<TestRunResult> 
                 phase: run.case.phase,
                 status: run.status,
                 steps: match run.status {
+                    _ if index >= MAX_DETAILED => Vec::new(),
                     CaseStatus::Passed => Vec::new(),
                     _ => run.steps.into_iter().map(describe_step).collect(),
                 },

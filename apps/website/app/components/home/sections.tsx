@@ -80,7 +80,7 @@ export function HowItWorks() {
           <Node
             icon={<LogoMark className="size-4.5" />}
             title="Endprobe"
-            text="75 tools"
+            text="77 tools"
             className="border-foreground/30"
           />
           <Wire label="HTTP" />

@@ -23,16 +23,18 @@ description: Tell a bug in the API from a mistake in the test
 
 ## Likely test setup problems
 
-| Cause               | Severity | What to check                                                             |
-| ------------------- | -------- | ------------------------------------------------------------------------- |
-| `authentication`    | High     | The credentials in `configure_auth`, and that any token is current        |
-| `rejected_request`  | Medium   | The test data. The API may have a rule that the document does not mention |
-| `not_found`         | Medium   | The URL, the ID variables and the environment's base URL                  |
-| `not_a_websocket`   | Medium   | The path and the subprotocols. The server answered without opening one    |
-| `extraction_failed` | Medium   | The step's `extract` expression                                           |
-| `missing_variable`  | Low      | Set the variable with `set_request_variables`                             |
-| `unreachable`       | Low      | That the API is running, and the environment's base URL                   |
-| `request_error`     | Low      | The error message and the configuration                                   |
+| Cause                | Severity | What to check                                                                                            |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| `authentication`     | High     | The credentials in `configure_auth`, and that any token is current                                       |
+| `rejected_request`   | Medium   | The test data. The API may have a rule that the document does not mention                                |
+| `not_found`          | Medium   | The URL, the ID variables and the environment's base URL                                                 |
+| `not_a_websocket`    | Medium   | The path and the subprotocols. The server answered without opening one                                   |
+| `extraction_failed`  | Medium   | The step's `extract` expression                                                                          |
+| `missing_variable`   | Low      | Set the variable with `set_request_variables`                                                            |
+| `test_data_conflict` | Low      | Use a [built-in variable](/docs/concepts/variables#built-in-variables) for the value that must be unique |
+| `rate_limited`       | Low      | Raise the limit on the test server, or wait before you run again                                         |
+| `unreachable`        | Low      | That the API is running, and the environment's base URL                                                  |
+| `request_error`      | Low      | The error message and the configuration                                                                  |
 
 > [!NOTE]
 > The cause is worked out from the status, the assertions and the type of test. It is a well-founded guess, so read the evidence that comes with it before you change code.

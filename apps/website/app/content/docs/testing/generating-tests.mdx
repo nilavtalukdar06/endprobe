@@ -7,6 +7,28 @@ The generation tools build test cases from the schemas in your API's document. T
 
 `generate_test_cases` covers several endpoints and types at once. The other tools focus on one endpoint or one workflow.
 
+## Review and save
+
+The tools answer with one short line for each case, and a `batch_id` that stands for all of them. Save everything in one call, and leave out what does not fit:
+
+```json title="save_test_suite"
+{
+  "name": "orders",
+  "test_cases": ["batch-1f0c22ab"],
+  "exclude": ["draft-93ab01cd"]
+}
+```
+
+`get_generated_tests` shows cases in full, with their requests and assertions. Give it a `batch_id`, or the `draft_id` of a single case. Drafts are kept only while the server runs.
+
+## Test data
+
+Generated tests can run again and again:
+
+- **Unique values.** Emails, usernames, slugs and similar fields use [built-in variables](/docs/concepts/variables#built-in-variables), so a second run does not clash with the first.
+- **Records.** A test that reads, changes or deletes a record first creates one, if the document has an endpoint for it. Records in the path and in fields such as `customer_id` are both handled.
+- **Long text** is written as `{{$repeat:a:5001}}` and grows only when it is sent.
+
 ## Happy path
 
 A valid request for each endpoint, built from the examples and types in its schema, that expects a successful status.
@@ -48,6 +70,8 @@ Generate a workflow test: log in, then create an order,
 then get the order, then delete it.
 ```
 
+After a step that deletes a record, reading or deleting the same record expects `404` or `410`. The token of a login is found anywhere in its response, and cookies carry over between steps.
+
 Endpoints are matched by keywords, so check the ones it chose. Name an exact endpoint with its method and path, such as `POST /orders`.
 
 ## Values you need to supply
@@ -56,4 +80,6 @@ A generated case lists the variables it needs in `requires_variables`. Set them 
 
 ## Coverage
 
-`get_test_coverage` shows which endpoints have saved tests, which have none, and which types of test are missing.
+`get_test_coverage` shows which endpoints have saved tests, which have none, and which types of test are missing. Each step counts for its own endpoint by the status it expects, so a sign-out inside a security test counts as a successful call.
+
+`failing` lists the endpoints where a step failed the last time it ran, and `never_run` those whose tests have not run yet. A saved test that never ran proves nothing.

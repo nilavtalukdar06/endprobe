@@ -13,7 +13,6 @@ use crate::schemas::{
 };
 use crate::services::generation::drafts::remember;
 
-const MAX_CASES: usize = 200;
 const QUIET_MS: u64 = 1_000;
 
 struct Generator<'a> {
@@ -237,20 +236,9 @@ pub fn generate_tests(
         path: &stored.path,
         schema: &schema,
     };
-    let mut cases: Vec<_> = chosen
+    let cases: Vec<_> = chosen
         .iter()
         .flat_map(|operation| generator.cases(operation))
         .collect();
-    if cases.len() > MAX_CASES {
-        notes.push(format!(
-            "Returned {MAX_CASES} of {} cases; name fewer operations to get the rest",
-            cases.len()
-        ));
-        cases.truncate(MAX_CASES);
-    }
-    Ok(GeneratedTests {
-        api_id,
-        test_cases: remember(cases),
-        notes,
-    })
+    Ok(remember(api_id, cases, notes))
 }

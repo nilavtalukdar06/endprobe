@@ -58,6 +58,12 @@ pub struct TestRunResult {
     pub not_run: i64,
     pub started_at: Option<Time>,
     pub completed_at: Option<Time>,
+    #[schemars(description = "Passed cases that test_cases leaves out because there are many.")]
+    pub passed_not_listed: usize,
+    #[schemars(
+        description = "Failed cases listed without steps because there are many; analyze_failure and get_failure_details explain them."
+    )]
+    pub details_left_out: usize,
     #[schemars(description = "Cases with results so far, failures first.")]
     pub test_cases: Vec<CaseResult>,
 }

@@ -18,6 +18,21 @@ use crate::tool_error;
 static VARIABLE_KEY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Za-z_][A-Za-z0-9_.-]*$").unwrap());
 
+static LIVE_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(?:^|[^a-z])(?:prod|production|live)(?:$|[^a-z])").unwrap());
+
+pub fn require_unprotected(environment: &Environment, allow_protected: bool) -> Result<()> {
+    if environment.is_protected && !allow_protected {
+        bail!(
+            "Environment {} ({}) is protected, and tests can change its data. Ask the user first, \
+             then pass allow_protected=true, or choose another environment",
+            quoted(&environment.name),
+            environment.base_url
+        );
+    }
+    Ok(())
+}
+
 pub struct NewVariable {
     pub key: String,
     pub value: String,
@@ -113,12 +128,17 @@ pub fn register_environment(
     name: &str,
     base_url: &str,
     variables: &[NewVariable],
+    protected: Option<bool>,
 ) -> Result<Id> {
     let api = get_api(db, api_id)?;
     let name = require_name(name)?;
     require_free_name(db, &api, &name, None)?;
     let id = insert(db, api_id, &name, &require_base_url(base_url)?)?;
     upsert_variables(db, id, variables)?;
+    db.execute(
+        "UPDATE environments SET is_protected = ? WHERE id = ?",
+        params![protected.unwrap_or(LIVE_NAME.is_match(&name)), id],
+    )?;
     if api.default_environment_id.is_none() {
         activate(db, api_id, id)?;
     }
@@ -148,6 +168,7 @@ pub fn update_environment(
     name: Option<&str>,
     base_url: Option<&str>,
     keep_secrets: Option<bool>,
+    protected: Option<bool>,
 ) -> Result<bool> {
     let api = get_api(db, api_id)?;
     let environment = get_environment(db, &api, environment_id)?;
@@ -157,6 +178,13 @@ pub fn update_environment(
         db.execute(
             "UPDATE environments SET name = ? WHERE id = ?",
             params![name, environment_id],
+        )?;
+    }
+
+    if let Some(protected) = protected {
+        db.execute(
+            "UPDATE environments SET is_protected = ? WHERE id = ?",
+            params![protected, environment_id],
         )?;
     }
 

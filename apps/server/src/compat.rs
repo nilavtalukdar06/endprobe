@@ -283,6 +283,36 @@ pub fn shorten(value: Value, limit: usize) -> Value {
     Value::String(format!("{}... (truncated)", head(&text, limit)))
 }
 
+const LONG_RUN: usize = 100;
+
+fn condense_text(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        let end = rest.find(|c| c != first).unwrap_or(rest.len());
+        let count = end / first.len_utf8();
+        if count >= LONG_RUN && !"{}".contains(first) {
+            out.push_str(&format!("{{{{$repeat:{first}:{count}}}}}"));
+        } else {
+            out.push_str(&rest[..end]);
+        }
+        rest = &rest[end..];
+    }
+    out
+}
+
+pub fn condense(value: &Value) -> Value {
+    match value {
+        Value::String(text) => condense_text(text).into(),
+        Value::Array(items) => items.iter().map(condense).collect(),
+        Value::Object(map) => map
+            .iter()
+            .map(|(key, item)| (key.clone(), condense(item)))
+            .collect(),
+        other => other.clone(),
+    }
+}
+
 pub fn round1(value: f64) -> f64 {
     format!("{value:.1}").parse().unwrap_or(value)
 }

@@ -34,6 +34,15 @@ Requests, authentication and variables use the **active** environment. Change it
 
 This stops an agent from sending your credentials somewhere new without a decision. It should ask you.
 
+## Protect an environment
+
+Test runs and load tests refuse a protected environment unless they are called with `allow_protected: true`. Your agent should ask you before it does that.
+
+An environment whose name contains `prod`, `production` or `live` as a word is protected from the start. Change it with `protected` in `register_environment` or `update_environment`.
+
+> [!IMPORTANT]
+> Protection goes by the name only. A local server that is connected to a database with real data looks like any other, so protect it yourself or connect it to another database first.
+
 ## Remove
 
 Removing is permanent:
