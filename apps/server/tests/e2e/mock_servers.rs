@@ -59,6 +59,7 @@ fn shop() -> Value {
             "/me": {"get": {"security": [{"token": []}],
                 "responses": {"200": {"description": "ok", "content": {"application/json": {
                     "schema": {"type": "object"}, "example": {"name": "Ann"}}}}}}},
+            "/ping": {"post": {"responses": {"405": described("Problem")}}},
             "/login": {"post": {
                 "requestBody": {"required": true, "content": {"application/x-www-form-urlencoded": {
                     "schema": {"type": "object", "required": ["user", "age"], "properties": {
@@ -248,6 +249,9 @@ fn mocks_refuse_wrong_requests() {
         login("user=a&age=x").json()["problems"][0]["location"],
         "body.age"
     );
+
+    // Only errors are documented, but the request is fine
+    assert_eq!(http.send("POST", "/mock/shop/ping", &[], "").status, 200);
 
     assert_eq!(http.get("/mock/shop/nope").status, 404);
     assert_eq!(http.get("/mock/other/items").status, 404);

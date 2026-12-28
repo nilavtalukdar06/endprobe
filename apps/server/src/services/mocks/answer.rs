@@ -72,12 +72,12 @@ pub fn success_status(operation: &Operation) -> i64 {
         .filter_map(|status| status.parse().ok())
         .collect();
     numbers.sort_unstable();
-    let success = numbers.iter().find(|status| **status / 100 == 2);
     let is_open = |key: &String| key.eq_ignore_ascii_case("2xx") || key == "default";
-    match success {
-        Some(status) => *status,
-        None if operation.response_schema.keys().any(is_open) => 200,
-        None => numbers.first().copied().unwrap_or(200),
+    let of_class = |class: i64| numbers.iter().find(|status| **status / 100 == class);
+    match (of_class(2), of_class(3)) {
+        (Some(status), _) => *status,
+        (None, Some(status)) if !operation.response_schema.keys().any(is_open) => *status,
+        _ => 200,
     }
 }
 
