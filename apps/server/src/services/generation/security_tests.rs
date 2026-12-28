@@ -4,6 +4,7 @@ use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use serde_json::{Map, Value, json};
 
+use super::behavior::ADMIN;
 use super::builder::{
     NewCase, PATH_PARAMETER, build_baseline, make_case, placeholder, status_assertion,
     variable_name,
@@ -136,9 +137,10 @@ fn credential_cases(context: &EndpointContext) -> Vec<TestCaseSpec> {
     cases.collect()
 }
 
-fn authorization_cases(context: &EndpointContext) -> Vec<TestCaseSpec> {
+fn authorization_cases(context: &EndpointContext, is_creatable: bool) -> Vec<TestCaseSpec> {
     let mut cases = Vec::new();
-    if let Some(found) = PATH_PARAMETER.captures_iter(&context.operation.path).last() {
+    let parameters = PATH_PARAMETER.captures_iter(&context.operation.path);
+    if let Some(found) = parameters.last().filter(|_| !is_creatable) {
         let target = &found[1];
         let mut baseline = build_baseline(context);
         let other = placeholder(&format!("other_user_{}", variable_name(target)));
@@ -173,13 +175,8 @@ fn authorization_cases(context: &EndpointContext) -> Vec<TestCaseSpec> {
         .filter(|_| !extra.is_empty())
     {
         let mut assertions = vec![status_assertion([200, 201, 202, 204, 400, 403, 422])];
+        assertions.push(AssertionSpec::new("body", Operator::NotMatches, ADMIN));
         for (name, value) in extra {
-            let field = format!("body.{name}");
-            assertions.push(AssertionSpec::new(
-                field,
-                Operator::NotEquals,
-                value.clone(),
-            ));
             body.insert(name.to_string(), value);
         }
         cases.push(make_case(
@@ -197,11 +194,11 @@ fn authorization_cases(context: &EndpointContext) -> Vec<TestCaseSpec> {
     cases
 }
 
-pub fn security_cases(context: &EndpointContext) -> Vec<TestCaseSpec> {
+pub fn security_cases(context: &EndpointContext, is_creatable: bool) -> Vec<TestCaseSpec> {
     if !context.secured {
         return Vec::new();
     }
     let mut cases = credential_cases(context);
-    cases.extend(authorization_cases(context));
+    cases.extend(authorization_cases(context, is_creatable));
     cases
 }

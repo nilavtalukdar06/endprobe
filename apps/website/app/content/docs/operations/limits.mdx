@@ -5,6 +5,8 @@ description: What the server does not do
 
 - **REST, GraphQL and WebSocket only.** There is no support for Socket.IO, gRPC, MQTT or scheduled runs.
 - **WebSocket tests are written, not generated.** See [what is not supported](/docs/testing/websockets#what-is-not-supported).
+- **Generated tests know the document, not your rules.** See [what they cannot know](/docs/testing/generating-tests#what-generated-tests-cannot-know).
+- **Your database is never touched.** Accounts that the API cannot create, such as admins, have to exist already.
 - **Mock servers need an OpenAPI document.** They do not stand in for GraphQL APIs, and do not filter, sort or split lists into pages.
 - **No public address.** Services on the internet need a [tunnel](/docs/testing/webhooks#services-on-the-internet) to reach a mock server or webhook.
 - **One file per document.** References from an OpenAPI document to other files are not followed.
@@ -27,6 +29,8 @@ description: What the server does not do
 | WebSocket script                                           | 200 actions                                 |
 | Response body stored for a test step                       | 20,000 characters                           |
 | Requests sent at the same time by `execute_batch_requests` | 10                                          |
+| Requests of one step sent at the same time                 | 50                                          |
+| Fuzzing one endpoint                                       | 2,000 requests and 240 seconds              |
 | Wait for one run tool call                                 | 300 seconds. The run itself can take longer |
 
 A body that was cut off cannot be checked by assertions or used to extract values.

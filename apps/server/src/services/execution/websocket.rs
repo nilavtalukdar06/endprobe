@@ -225,6 +225,7 @@ fn side_request(
     context: &Context<'_>,
 ) -> Result<PreparedRequest> {
     let spec = RequestSpec {
+        auth_as: None,
         method: request.method,
         url: request.url,
         headers: Some(request.headers),

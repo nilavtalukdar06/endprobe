@@ -5,7 +5,9 @@ use rusqlite::Connection;
 use serde_json::{Map, Value};
 use url::Url;
 
-use super::auth::{Credentials, OAuth2, basic_header, find_profile, resolve_credentials};
+use super::auth::{
+    Credentials, DEFAULT, KeyPlace, OAuth2, basic_header, find_profile, resolve_credentials,
+};
 use super::multipart::{self, is_multipart};
 use super::templating::{UNIQUE, set_built_ins, substitute, substitute_text};
 use super::websocket::{self, Context, Conversation, to_http, to_websocket};
@@ -34,7 +36,8 @@ pub struct PreparedRequest {
     pub secrets: Secrets,
     pub sensitive_headers: Vec<String>,
     pub websocket: Option<Conversation>,
-    pub uses_auth: bool,
+    pub account: Option<String>,
+    pub login_cookie: Option<(String, String)>,
 }
 
 impl PreparedRequest {
@@ -224,10 +227,20 @@ pub fn prepare_request(
         secrets,
         sensitive_headers: Vec::new(),
         websocket: None,
-        uses_auth: spec.use_auth,
+        account: spec.use_auth.then(|| {
+            spec.auth_as
+                .clone()
+                .filter(|name| name != DEFAULT)
+                .unwrap_or_default()
+        }),
+        login_cookie: None,
     };
+    if spec.auth_as.is_some() && (!spec.use_auth || environment.is_none()) {
+        bail!("auth_as needs api_id, and cannot be combined with use_auth=false");
+    }
     if let (true, Some(environment)) = (spec.use_auth, &environment) {
-        apply_auth(db, environment, &variables, &mut prepared)?;
+        let name = spec.auth_as.as_deref();
+        apply_auth(db, environment, name, &variables, &mut prepared)?;
     }
     if !prepared.has_header("User-Agent") {
         prepared.set_header("User-Agent", "endprobe".into());
@@ -300,10 +313,11 @@ fn encode_body(request: &mut PreparedRequest) -> Result<Option<Vec<u8>>> {
 fn apply_auth(
     db: &Connection,
     environment: &Environment,
+    name: Option<&str>,
     variables: &Variables,
     prepared: &mut PreparedRequest,
 ) -> Result<()> {
-    let Some(profile) = find_profile(db, environment.id)? else {
+    let Some(profile) = find_profile(db, environment.id, name)? else {
         return Ok(());
     };
     let credentials = resolve_credentials(&profile, variables)?;
@@ -314,7 +328,7 @@ fn apply_auth(
         Credentials::ApiKey {
             key,
             name,
-            in_query: false,
+            place: KeyPlace::Header,
         } => {
             if !prepared.has_header(&name) {
                 prepared.set_header(&name, key);
@@ -324,12 +338,22 @@ fn apply_auth(
         Credentials::ApiKey {
             key,
             name,
-            in_query: true,
+            place: KeyPlace::Query,
         } => {
             let url = prepared.url.split('#').next().unwrap_or_default();
             let query = url.split_once('?').map_or("", |(_, query)| query);
             if !url::form_urlencoded::parse(query.as_bytes()).any(|(other, _)| other == name) {
                 prepared.url = add_query(&prepared.url, &[(name, key)]);
+            }
+        }
+        Credentials::ApiKey {
+            key,
+            name,
+            place: KeyPlace::Cookie,
+        } => {
+            if !prepared.has_header("Cookie") {
+                prepared.set_header("Cookie", format!("{name}={key}"));
+                prepared.login_cookie = Some((name, key));
             }
         }
         _ if has_authorization => {}
@@ -343,6 +367,7 @@ fn apply_auth(
             prepared.set_header("Authorization", value);
         }
         Credentials::OAuth2(credentials) => prepared.oauth2 = Some(credentials),
+        Credentials::Session => {}
     }
     Ok(())
 }

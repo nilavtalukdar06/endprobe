@@ -20,7 +20,7 @@ pub static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| {
 
 pub static BUILT_IN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"\{\{\s*(?:(?P<name>\$(?:unique|email|uuid))|\$unique:(?P<size>\d+)|\$repeat:(?P<char>[^{}]):(?P<times>\d+))\s*\}\}",
+        r"\{\{\s*(?:(?P<name>\$(?:unique|email|uuid))|\$unique:(?P<size>\d+)|\$digits:(?P<digits>\d+)|\$repeat:(?P<char>[^{}]):(?P<times>\d+))\s*\}\}",
     )
     .unwrap()
 });
@@ -56,11 +56,23 @@ pub fn unique_of_length(unique: &str, size: usize) -> String {
     }
 }
 
+fn digits_of_length(unique: &str, size: usize) -> String {
+    let digits = unique.chars().skip(1);
+    let digits: String = digits
+        .filter_map(|char| char::from_digit(char.to_digit(36)? % 10, 10))
+        .collect();
+    match size > digits.len() {
+        true => format!("{digits}{}", "1".repeat(size - digits.len())),
+        false => digits[digits.len() - size..].to_string(),
+    }
+}
+
 fn built_in(found: &Captures<'_>, variables: &Variables) -> Result<String> {
     if let Some(name) = found.name("name") {
         return lookup(name.as_str(), variables).map(str::to_string);
     }
-    let times = found.name("size").or(found.name("times"));
+    let sizes = ["size", "digits", "times"];
+    let times = sizes.into_iter().find_map(|name| found.name(name));
     let times = times.and_then(|times| times.as_str().parse::<usize>().ok());
     let Some(times) = times.filter(|times| *times <= MAX_REPEATED) else {
         bail!(
@@ -70,6 +82,9 @@ fn built_in(found: &Captures<'_>, variables: &Variables) -> Result<String> {
     };
     Ok(match found.name("char") {
         Some(char) => char.as_str().repeat(times),
+        None if found.name("digits").is_some() => {
+            digits_of_length(lookup(UNIQUE, variables)?, times)
+        }
         None => unique_of_length(lookup(UNIQUE, variables)?, times),
     })
 }
@@ -100,6 +115,29 @@ pub fn substitute(value: &Value, variables: &Variables) -> Result<Value> {
             .collect::<Result<_>>()?,
         other => other.clone(),
     })
+}
+
+pub fn substitute_expected(
+    expected: &Value,
+    variables: &Variables,
+    actual: &Value,
+) -> Result<Value> {
+    let value = substitute(expected, variables)?;
+    let is_whole = expected.as_str().is_some_and(|text| {
+        let found = PLACEHOLDER.captures(text);
+        found.is_some_and(|found| found[0].len() == text.len() && found.get(2).is_none())
+    });
+    let holds_text = match actual {
+        Value::Null | Value::String(_) => true,
+        Value::Array(items) => items.iter().any(Value::is_string),
+        _ => false,
+    };
+    match value.as_str() {
+        Some(text) if is_whole && !holds_text => {
+            Ok(serde_json::from_str(text).unwrap_or_else(|_| text.into()))
+        }
+        _ => Ok(value),
+    }
 }
 
 pub fn substitute_text(text: &str, variables: &Variables) -> Result<String> {
@@ -140,6 +178,11 @@ mod tests {
         assert_eq!(text("{{$email}}"), format!("{unique}@example.com"));
         assert_eq!(text("{{$unique:3}}"), unique[9..]);
         assert_eq!(text("{{$unique:15}}"), format!("{unique}aaa"));
+        for size in [4, 13] {
+            let digits = text(&format!("{{{{$digits:{size}}}}}"));
+            assert_eq!(digits.len(), size);
+            assert!(digits.chars().all(|char| char.is_ascii_digit()));
+        }
         assert_eq!(text("{{$uuid}}").len(), 36);
         assert_eq!(text("{{$nope}}"), "{{$nope}}");
         let before = unique;

@@ -8,6 +8,7 @@ use crate::db;
 use crate::error::Result;
 use crate::models::{Id, RunStatus, Time};
 use crate::services::background;
+use crate::services::checks::contract::Contract;
 use crate::services::execution::Variables;
 use crate::services::execution::templating::set_built_ins;
 
@@ -108,6 +109,7 @@ fn run_case(
     case: &PlannedCase,
     variables: &mut Variables,
     even_if_stopped: bool,
+    contract: Option<&Contract>,
 ) -> Result<Progress> {
     set_built_ins(variables);
     let mut passed = true;
@@ -116,7 +118,7 @@ fn run_case(
             return Ok(Progress::Stopped);
         }
         if passed {
-            passed = run_step(target, case.id, step, variables)?;
+            passed = run_step(target, case.id, step, variables, contract)?;
         } else {
             record_skipped(target, case.id, step)?;
         }
@@ -135,15 +137,16 @@ struct Extracted {
 }
 
 fn run_tests(target: &Target, plan: &RunPlan, extracted: &mut Extracted) -> Result<bool> {
+    let contract = plan.contract.as_ref();
     for case in &plan.setup {
-        match run_case(target, case, &mut extracted.shared, false)? {
+        match run_case(target, case, &mut extracted.shared, false, contract)? {
             Progress::Passed => {}
             progress => return Ok(progress == Progress::Stopped),
         }
     }
     for case in &plan.tests {
         let mut variables = extracted.shared.clone();
-        let progress = run_case(target, case, &mut variables, false)?;
+        let progress = run_case(target, case, &mut variables, false, contract)?;
         variables.retain(|name, _| !name.starts_with('$'));
         extracted.others.extend(variables);
         if progress == Progress::Stopped {
@@ -160,7 +163,13 @@ fn run(target: &Target, plan: &RunPlan) -> Result<bool> {
     let mut variables = extracted.others;
     variables.extend(extracted.shared);
     for case in &plan.cleanup {
-        run_case(target, case, &mut variables.clone(), true)?;
+        run_case(
+            target,
+            case,
+            &mut variables.clone(),
+            true,
+            plan.contract.as_ref(),
+        )?;
     }
     result
 }

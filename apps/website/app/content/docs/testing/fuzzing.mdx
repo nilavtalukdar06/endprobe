@@ -1,0 +1,48 @@
+---
+title: Fuzzing
+description: Send hundreds of odd requests, and get back only what broke
+---
+
+`fuzz_endpoint` takes a valid request to one endpoint, and sends it again with hundreds of unusual values: quotes, percent signs, emoji, huge numbers, wrong types, broken JSON and random combinations. Your agent never sees those requests. It gets a short list of distinct problems.
+
+```text title="Prompt"
+Fuzz POST /orders on my local server and explain what you find.
+```
+
+The API needs a [discovered](/docs/concepts/discovery) document, because the values are built from its schemas. If the endpoint needs a record first, one is created.
+
+> [!WARNING]
+> The requests are real, and those that the API accepts are saved. Use a database you can throw away. A [protected environment](/docs/concepts/environments#protect-an-environment) refuses fuzzing.
+
+## What it reports
+
+| Kind                | Meaning                                                       |
+| ------------------- | ------------------------------------------------------------- |
+| `server_error`      | The API answered with a status of 500 or above                |
+| `no_response`       | The connection broke, or the API took too long                |
+| `accepted_invalid`  | The API accepted a body that its own document forbids         |
+| `response_mismatch` | A successful response does not have the shape in the document |
+
+Each finding has the smallest request found that shows the problem, and `also_with` lists other values for the same field with the same result. `reproducible` says whether it happened again when the request was repeated.
+
+## Keep the findings as tests
+
+Findings come with a `draft_id`, and a `batch_id` stands for the tests of all of them. Save them, and they fail until the bug is fixed:
+
+```json title="save_test_suite"
+{ "name": "orders bugs", "test_cases": ["batch-5a0c11de"] }
+```
+
+A `response_mismatch` has no draft, because [every test run](/docs/testing/running-tests#differences-from-the-document) reports these already.
+
+## Settings
+
+| Setting       | Default | Range                                                    |
+| ------------- | ------- | -------------------------------------------------------- |
+| `requests`    | 300     | 10 to 2,000                                              |
+| `max_seconds` | 30      | 1 to 240. Requests that are left are not sent            |
+| `seed`        | Random  | The result names it. Pass it again for the same requests |
+
+## What it does not find
+
+Fuzzing knows the document, not your rules. It cannot tell that a total is wrong, or that a coupon was used twice. Test those with [your own cases](/docs/testing/writing-tests).

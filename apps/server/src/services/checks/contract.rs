@@ -1,21 +1,31 @@
+use std::collections::HashMap;
+use std::ops::Deref;
+use std::rc::Rc;
+use std::sync::{Arc, LazyLock, Mutex};
+
 use jsonschema::Draft;
+use regex::Regex;
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
 use super::json_schema::Checker;
-use super::responses::{StoredResponse, load_response};
+use super::responses::load_response;
 use crate::bail;
-use crate::compat::{get, text, truthy, unquote};
+use crate::compat::{dumps, get, text, truthy, unquote};
 use crate::db::first;
 use crate::error::Result;
 use crate::models::{Environment, Id};
 use crate::schemas::{ContractResult, Violation};
 use crate::services::apis::get_api;
-use crate::services::discovery::require_spec;
+use crate::services::background::lock;
+use crate::services::discovery::{latest_spec, require_spec};
+use crate::services::execution::send::{Outcome, Response};
 use crate::services::generation::context::spec_base_path;
-use crate::services::openapi::{Operation, extract_operations};
+use crate::services::openapi::{Operation, Operations, extract_operations};
 use crate::services::validation::split_url;
 
+const OFTEN_LEFT_OUT: [i64; 7] = [401, 403, 404, 405, 413, 415, 429];
+static INDEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[\d+\]").unwrap());
 const DATA_KEYS: [&str; 5] = ["example", "examples", "default", "enum", "const"];
 
 pub fn match_operation<'a>(
@@ -228,6 +238,18 @@ pub fn schema_violations(
     body: &Value,
     show: &dyn Fn(&str) -> String,
 ) -> Result<(usize, Vec<Violation>)> {
+    Ok(checker(document, schema, side)?.check(body, show))
+}
+
+pub fn request_checker(document: &Value, schema: &Value) -> Result<Checker<'static>> {
+    checker(document, schema, Side::Request)
+}
+
+fn response_checker(document: &Value, schema: &Value) -> Result<Checker<'static>> {
+    checker(document, schema, Side::Response)
+}
+
+fn checker(document: &Value, schema: &Value, side: Side) -> Result<Checker<'static>> {
     let modern = get(document, "openapi").is_some_and(|version| text(version).starts_with("3.1"));
     let convert = |node: &Value| match side {
         _ if !modern => to_json_schema(node, side),
@@ -253,7 +275,7 @@ pub fn schema_violations(
     } else {
         Draft::Draft4
     };
-    Ok(Checker::new(&root, draft)?.check(body, show))
+    Checker::owned(root, draft)
 }
 
 pub fn documented_key(responses: &Map<String, Value>, status: i64) -> Option<String> {
@@ -318,7 +340,17 @@ pub fn validate_contract(db: &Connection, api_id: Id, execution_id: Id) -> Resul
 
     let mut findings = Findings::default();
     match operation {
-        Some(operation) => check(&document, operation, &response, &mut findings)?,
+        Some(operation) => {
+            let received = Received {
+                status: response.status_code,
+                method: &execution.method,
+                response: &response.outcome.response,
+            };
+            let checker =
+                |schema: &Value| -> Result<_> { Ok(Rc::new(response_checker(&document, schema)?)) };
+            let show = |text: &str| response.show_text(text);
+            check(operation, &received, &checker, &show, &mut findings)?
+        }
         None => {
             let message = format!("The spec has no {} {}", execution.method, paths[0]);
             findings.violate("request", "endpoint", message);
@@ -334,13 +366,20 @@ pub fn validate_contract(db: &Connection, api_id: Id, execution_id: Id) -> Resul
     })
 }
 
-fn check(
-    document: &Value,
+struct Received<'a> {
+    status: i64,
+    method: &'a str,
+    response: &'a Response,
+}
+
+fn check<C: Deref<Target = Checker<'static>>>(
     operation: &Operation,
-    response: &StoredResponse,
+    received: &Received<'_>,
+    checker: &dyn Fn(&Value) -> Result<C>,
+    show: &dyn Fn(&str) -> String,
     findings: &mut Findings,
 ) -> Result<()> {
-    let status = response.status_code;
+    let status = received.status;
     let key = documented_key(&operation.response_schema, status);
     let Some(documented) = key.and_then(|key| operation.response_schema.get(&key)) else {
         let listed: Vec<_> = operation
@@ -358,7 +397,8 @@ fn check(
         return Ok(());
     };
 
-    let received = &response.outcome.response;
+    let method = received.method;
+    let received = received.response;
     let media = received
         .headers
         .get("content-type")
@@ -370,7 +410,7 @@ fn check(
         .unwrap_or_default()
         .trim()
         .to_lowercase();
-    if response.execution.method == "HEAD" {
+    if method == "HEAD" {
         return Ok(());
     }
     let content = documented["content"]
@@ -416,11 +456,8 @@ fn check(
         findings
             .warnings
             .push("The stored body was truncated, so it was not checked".into());
-    } else if let Some(body) = response.json()? {
-        let (count, violations) =
-            schema_violations(document, schema, Side::Response, &body, &|text| {
-                response.show_text(text)
-            })?;
+    } else if let Ok(body) = serde_json::from_str(&received.body) {
+        let (count, violations) = checker(schema)?.check(&body, show);
         findings.count = count;
         findings.violations = violations;
     } else {
@@ -428,6 +465,80 @@ fn check(
         findings.violate("body", "json", message.into());
     }
     Ok(())
+}
+
+pub struct Contract {
+    document: Value,
+    operations: Operations,
+    base_urls: Vec<String>,
+    spec_base: String,
+    checkers: Mutex<HashMap<String, Arc<Checker<'static>>>>,
+}
+
+impl Contract {
+    pub fn load(db: &Connection, api_id: Id, environment: &Environment) -> Result<Option<Self>> {
+        let Some(spec) = latest_spec(db, api_id)? else {
+            return Ok(None);
+        };
+        let document = spec.spec_document;
+        Ok(Some(Contract {
+            operations: extract_operations(&document),
+            base_urls: vec![environment.base_url.clone(), get_api(db, api_id)?.base_url],
+            spec_base: spec_base_path(&document),
+            checkers: Mutex::new(HashMap::new()),
+            document,
+        }))
+    }
+
+    pub fn problems(
+        &self,
+        method: &str,
+        url: &str,
+        outcome: &Outcome,
+        show: &dyn Fn(&str) -> String,
+    ) -> Vec<Value> {
+        let paths = candidate_paths(url, &self.base_urls, &self.spec_base);
+        let operation = match_operation(self.operations.values(), method, &paths);
+        let (Some(operation), Some(status)) = (operation, outcome.status_code) else {
+            return Vec::new();
+        };
+        let is_documented = documented_key(&operation.response_schema, status).is_some();
+        if !is_documented && OFTEN_LEFT_OUT.contains(&status) {
+            return Vec::new();
+        }
+        let received = Received {
+            status,
+            method,
+            response: &outcome.response,
+        };
+        let checker = |schema: &Value| -> Result<Arc<Checker<'static>>> {
+            let key = dumps(schema);
+            if let Some(known) = lock(&self.checkers).get(&key) {
+                return Ok(known.clone());
+            }
+            let made = Arc::new(response_checker(&self.document, schema)?);
+            lock(&self.checkers).insert(key, made.clone());
+            Ok(made)
+        };
+        let mut findings = Findings::default();
+        if check(operation, &received, &checker, show, &mut findings).is_err() {
+            return Vec::new();
+        }
+        let label = operation.label();
+        let mut problems: Vec<Value> = Vec::new();
+        for violation in findings.violations {
+            let place = INDEX.replace_all(&violation.location, "[]");
+            let problem = match violation.rule.as_str() {
+                "status" => violation.message,
+                _ => format!("{status} {place}: {}", violation.message),
+            };
+            let problem = json!({"endpoint": label, "problem": problem});
+            if !problems.contains(&problem) {
+                problems.push(problem);
+            }
+        }
+        problems
+    }
 }
 
 #[cfg(test)]

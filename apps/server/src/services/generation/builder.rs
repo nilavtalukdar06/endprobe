@@ -5,6 +5,7 @@ use regex::Regex;
 use serde_json::{Map, Value, json};
 
 use super::context::EndpointContext;
+use super::patterns::matching;
 use super::sampling::{
     Schema, declared_value, flatten, is_file, property, required, sample, schema_type,
 };
@@ -22,7 +23,7 @@ static LOGIN_PATH: LazyLock<Regex> = LazyLock::new(|| {
 static SIGN_OUT_PATH: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)(?:log|sign)[-_]?(?:out|off)$").unwrap());
 static UNIQUE_NAME: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(?:user_?name|login|handle|nick_?name|slug|sku|sub_?domain|code|reference|external_?id)$")
+    Regex::new(r"(?i)^(?:user_?name|login|handle|nick_?name|slug|sku|sub_?domain|code|isbn|serial|serial_?number|reference|external_?id)$")
         .unwrap()
 });
 static TITLE_NAME: LazyLock<Regex> =
@@ -45,7 +46,9 @@ pub fn is_unique(name: &str, schema: &Schema, has_conflicts: bool) -> bool {
     let is_plain = !["enum", "const", "format"]
         .iter()
         .any(|key| schema.contains_key(*key));
-    let named = UNIQUE_NAME.is_match(name) || has_conflicts && TITLE_NAME.is_match(name);
+    let is_shaped = schema.contains_key("pattern");
+    let named =
+        UNIQUE_NAME.is_match(name) || has_conflicts && (is_shaped || TITLE_NAME.is_match(name));
     schema_type(schema) == Some("string") && (is_email(name, schema) || is_plain && named)
 }
 
@@ -61,7 +64,7 @@ fn unique_value(name: &str, schema: &Schema, has_conflicts: bool) -> Option<Valu
     if let Some(pattern) = schema.get("pattern").and_then(Value::as_str)
         && !Regex::new(pattern).is_ok_and(|pattern| pattern.is_match("t3f9a1b2c3d4"))
     {
-        return None;
+        return matching(pattern, limit("minLength").unwrap_or(0), most, true).map(Value::from);
     }
     let least = limit("minLength").unwrap_or(0);
     let size = UNIQUE_LENGTH.max(least).min(most);
@@ -82,7 +85,10 @@ fn fill_in(body: &mut Value, schema: &Schema, has_conflicts: bool) {
             let limit = |key: &str| property.get(key).and_then(Value::as_u64);
             let least = limit("minLength").unwrap_or(0);
             let known = PASSWORD.len() as u64;
-            if limit("maxLength").is_none_or(|most| most >= known.max(least)) {
+            let pattern = property.get("pattern").and_then(Value::as_str);
+            let is_allowed = pattern
+                .is_none_or(|pattern| Regex::new(pattern).is_ok_and(|p| p.is_match(PASSWORD)));
+            if is_allowed && limit("maxLength").is_none_or(|most| most >= known.max(least)) {
                 *value = format!("{PASSWORD}{}", repeated(least.saturating_sub(known))).into();
             }
         }
@@ -175,6 +181,7 @@ impl Baseline<'_> {
             }
         });
         RequestTemplate {
+            auth_as: None,
             websocket: None,
             method: operation.method.clone(),
             url: format!("{}{path}", self.context.path_prefix),
@@ -319,6 +326,7 @@ pub fn make_case(context: &EndpointContext, case: NewCase<'_>) -> TestCaseSpec {
             extract: Map::new(),
             assertions: case.assertions,
             timeout_ms: None,
+            parallel: None,
         }],
     }
 }

@@ -47,12 +47,12 @@ const TOKEN_FIELDS: [&str; 11] = [
     "id_token",
     "idToken",
 ];
-const ANY_TOKEN: &str = "body.access_token || body.accessToken || body.token || body.jwt || \
+pub const ANY_TOKEN: &str = "body.access_token || body.accessToken || body.token || body.jwt || \
     body.data.access_token || body.data.accessToken || body.data.token || body.session.token || \
     body.data.session.token || body.tokens.access";
 const MAX_TOKEN_DEPTH: usize = 5;
 
-static SIGN_UP_PATH: LazyLock<Regex> =
+pub static SIGN_UP_PATH: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)/(?:sign[-_]?up|register|registration)$").unwrap());
 
 static EXPLICIT: LazyLock<Regex> = LazyLock::new(|| {
@@ -280,7 +280,7 @@ fn match_steps<'a>(description: &str, contexts: &'a [EndpointContext]) -> Matche
     result
 }
 
-fn find_field(schema: &Value, names: &[&str]) -> Option<String> {
+pub fn find_field(schema: &Value, names: &[&str]) -> Option<String> {
     let schema = flatten(schema);
     if schema_type(&schema) == Some("array") {
         let inner = find_field(schema.get("items")?, names)?;
@@ -296,7 +296,7 @@ fn find_field(schema: &Value, names: &[&str]) -> Option<String> {
     })
 }
 
-fn find_token(schema: &Value) -> Option<String> {
+pub fn find_token(schema: &Value) -> Option<String> {
     let mut waiting = VecDeque::from([("body".to_string(), flatten(schema), 0)]);
     while let Some((path, schema, depth)) = waiting.pop_front() {
         let Some(properties) = schema.get("properties").and_then(Value::as_object) else {
@@ -532,6 +532,7 @@ pub fn build_workflow(
             extract,
             assertions,
             timeout_ms: None,
+            parallel: None,
         });
     }
 

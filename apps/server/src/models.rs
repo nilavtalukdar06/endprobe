@@ -191,6 +191,10 @@ string_enum!(Operator {
     Type = "type",
     Contains = "contains",
     LessThan = "less_than",
+    GreaterThan = "greater_than",
+    Length = "length",
+    Matches = "matches",
+    NotMatches = "not_matches",
 });
 string_enum!(RunStatus {
     Pending = "pending",
@@ -210,6 +214,7 @@ string_enum!(AuthType {
     ApiKey = "api_key",
     Basic = "basic",
     OAuth2 = "oauth2",
+    Session = "session",
 });
 
 impl RunStatus {
@@ -291,6 +296,7 @@ table!(Endpoint in "endpoints" {
 });
 
 table!(AuthProfile in "auth_profiles" {
+    name: String,
     auth_type: AuthType,
     configuration: Value as Json,
 });
@@ -338,6 +344,7 @@ table!(TestStep in "test_steps" {
     request_config: Value as Json,
     extract_variables: Value as Json,
     timeout_ms: Option<i64>,
+    options: Value as Json,
 });
 
 table!(Assertion in "assertions" {
@@ -428,6 +435,7 @@ table!(StepResult in "step_results" {
     actual_status_code: Option<i64>,
     duration_ms: Option<i64>,
     error_message: Option<String>,
+    spec_problems: Value as Json,
 });
 
 table!(TestBaseline in "test_baselines" {

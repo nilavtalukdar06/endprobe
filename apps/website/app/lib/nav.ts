@@ -81,6 +81,7 @@ export const docGroups: DocGroup[] = [
         title: "Generating Tests",
         icon: "sparkle",
       },
+      { slug: "testing/fuzzing", title: "Fuzzing", icon: "wrench" },
       { slug: "testing/writing-tests", title: "Writing Tests", icon: "pencil" },
       { slug: "testing/assertions", title: "Assertions", icon: "check" },
       {

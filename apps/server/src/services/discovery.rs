@@ -57,10 +57,11 @@ pub fn sign_in(api_id: Id, url: &str) -> std::result::Result<Option<Signed>, Net
         let Some(environment) = get_api(db, api_id)?.active_environment(db)? else {
             return Ok(None);
         };
-        if find_profile(db, environment.id)?.is_none() {
+        if find_profile(db, environment.id, None)?.is_none() {
             return Ok(None);
         }
         let spec = RequestSpec {
+            auth_as: None,
             websocket: None,
             method: "GET".into(),
             url: url.into(),

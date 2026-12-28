@@ -27,6 +27,7 @@ Generated tests can run again and again:
 
 - **Unique values.** Emails, usernames, slugs and similar fields use [built-in variables](/docs/concepts/variables#built-in-variables), so a second run does not clash with the first.
 - **Records.** A test that reads, changes or deletes a record first creates one, if the document has an endpoint for it. Records in the path and in fields such as `customer_id` are both handled.
+- **Patterns.** Fields with a `pattern` get a value that matches it.
 - **Long text** is written as `{{$repeat:a:5001}}` and grows only when it is sent.
 
 ## Happy path
@@ -56,10 +57,30 @@ It also tests values exactly **at** the limits, which should be accepted.
 - With an unsigned token (`alg=none`)
 - With a malformed `Authorization` header
 
-It also checks access rights. A caller should not reach another user's resource, for which you set a variable such as `{{other_user_order_id}}`. And extra fields such as `role: "admin"` in a body should have no effect.
+Extra fields such as `role: "admin"` in a body should have no effect. Whether one user can reach another user's records is tested by the [behavior tests](#behavior), which create the record first. Only if the document has no endpoint to create one, you set a variable such as `{{other_user_order_id}}` yourself.
 
 > [!NOTE]
 > These are checks for common mistakes. They do not replace a security review.
+
+## Behavior
+
+`generate_behavior_tests` finds out which endpoints belong together, and tests what the API does over several requests:
+
+- **Saving:** a record is created, read, changed, read again and deleted. Every read must show what was sent, and the deleted record must be gone.
+- **Duplicates:** a second record with the same unique value is refused, also when five identical requests arrive at the same moment.
+- **Ownership:** a second account cannot read, list, change or delete a record. The last step proves that the record exists, so a wrong ID cannot make the test pass.
+- **Privileges:** signing up with `role: "admin"` gives no admin account, which is checked by reading the account back.
+- **Signing out:** the old token or cookie stops working.
+- **Passwords:** no response about accounts contains a password or its hash.
+
+Tests that need a second account use a [named login](/docs/concepts/authentication#several-accounts) such as `other_user`. Without one, they sign up new accounts, if the document has endpoints for signing up and in. If neither works, a note says what was left out.
+
+> [!NOTE]
+> Some APIs share records between users on purpose. Leave the ownership tests out with `exclude` in that case.
+
+## Fuzzing
+
+[`fuzz_endpoint`](/docs/testing/fuzzing) sends hundreds of unusual requests, and reports only what broke.
 
 ## Workflows
 
@@ -77,6 +98,10 @@ Endpoints are matched by keywords, so check the ones it chose. Name an exact end
 ## Values you need to supply
 
 A generated case lists the variables it needs in `requires_variables`. Set them with `set_request_variables`, or let a [setup case](/docs/testing/setup-and-cleanup) create the records and extract their IDs.
+
+## What generated tests cannot know
+
+A document describes the shape of requests and responses, not the rules of your business. No generated test knows that a refund must not exceed the payment. Ask your agent to read the code behind an endpoint and write tests for its rules, which is what [`/endprobe:test`](/docs/integrations/commands) does.
 
 ## Coverage
 
