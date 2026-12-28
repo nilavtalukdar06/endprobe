@@ -41,7 +41,7 @@ Read more in [APIs & Environments](/docs/concepts/environments).
 
 ## Sign in to your API
 
-Requests can use a bearer token, an API key, basic authentication or OAuth 2.0 client credentials. For an API with a login endpoint, a setup case can log in and share the token with every test.
+Requests can use a bearer token, an API key, basic authentication or OAuth 2.0 client credentials. Add a second account to test that users are kept apart. For an API with a login endpoint, a setup case can log in and share the token with every test.
 
 Read more in [Authentication](/docs/concepts/authentication).
 
@@ -55,12 +55,15 @@ Requests can upload files. Read more in [Validation](/docs/analysis/validation) 
 
 Test cases are built from the schemas in the API's document. Generating sends nothing and saves nothing, so you can review the cases first.
 
-| Type       | What it tests                                                                         |
-| ---------- | ------------------------------------------------------------------------------------- |
-| Happy path | Valid requests that should succeed                                                    |
-| Edge cases | Missing fields, wrong types, invalid formats, malformed JSON, and values at a limit   |
-| Security   | Missing, invalid or expired credentials, other users' resources, and extra fields     |
-| Workflows  | Several steps in a row, such as create, read and delete, with IDs passed between them |
+| Type       | What it tests                                                                          |
+| ---------- | -------------------------------------------------------------------------------------- |
+| Happy path | Valid requests that should succeed                                                     |
+| Edge cases | Missing fields, wrong types, invalid formats, malformed JSON, and values at a limit    |
+| Security   | Missing, invalid or expired credentials, and extra fields                              |
+| Behavior   | Whether changes are saved, duplicates refused, users kept apart and old tokens refused |
+| Workflows  | Several steps in a row, such as create, read and delete, with IDs passed between them  |
+
+[Fuzzing](/docs/testing/fuzzing) sends hundreds of unusual requests to one endpoint, and returns only the distinct problems.
 
 A coverage report shows which endpoints have no tests, and which types are missing. Read more in [Generating Tests](/docs/testing/generating-tests).
 

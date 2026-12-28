@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::cmp::Reverse;
 use std::net::{Ipv4Addr, Ipv6Addr};
 
@@ -39,16 +40,24 @@ pub fn body_location(path: &[Segment]) -> String {
 }
 
 pub struct Checker<'a> {
-    schema: &'a Value,
+    schema: Cow<'a, Value>,
     validator: Validator,
 }
 
 impl<'a> Checker<'a> {
+    pub fn owned(schema: Value, default: Draft) -> Result<Checker<'static>> {
+        Checker::build(Cow::Owned(schema), default)
+    }
+
     pub fn new(schema: &'a Value, default: Draft) -> Result<Self> {
-        match options(schema, default).build(schema) {
+        Checker::build(Cow::Borrowed(schema), default)
+    }
+
+    fn build(schema: Cow<'a, Value>, default: Draft) -> Result<Self> {
+        match options(&schema, default).build(&schema) {
             Ok(validator) => Ok(Checker { schema, validator }),
             Err(error) => {
-                let message = describe(schema, &error);
+                let message = describe(&schema, &error);
                 bail!(
                     "The schema cannot be applied: {}",
                     head(&message, MAX_SCHEMA_ERROR)
@@ -76,11 +85,11 @@ impl<'a> Checker<'a> {
         let mut errors: Vec<_> = self.validator.iter_errors(body).collect();
         errors.sort_by_cached_key(|error| path_text(&typed_path(body, error.instance_path())));
         let shown = errors.iter().take(MAX_ERRORS).map(|error| {
-            let error = closest(self.schema, error);
+            let error = closest(&self.schema, error);
             Violation {
                 location: body_location(&typed_path(body, error.instance_path())),
-                message: show(&describe(self.schema, error)),
-                rule: rule(self.schema, error),
+                message: show(&describe(&self.schema, error)),
+                rule: rule(&self.schema, error),
             }
         });
         (errors.len(), shown.collect())

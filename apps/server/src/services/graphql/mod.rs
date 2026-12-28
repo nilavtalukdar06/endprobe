@@ -51,6 +51,7 @@ fn clean_path(path: &str) -> String {
 
 fn request(api_id: Id, path: &str, body: Value, headers: Option<Strings>) -> RequestSpec {
     RequestSpec {
+        auth_as: None,
         websocket: None,
         method: "POST".into(),
         url: path.into(),
@@ -292,6 +293,7 @@ pub fn execute(api_id: Id, query: Query) -> Result<GraphqlResult> {
     let path = db::read(|db| find_path(db, api_id, query.path.as_deref()))?;
     let body = query.payload();
     let spec = RequestSpec {
+        auth_as: None,
         use_auth: query.use_auth,
         ..request(api_id, &path, body, query.headers)
     };

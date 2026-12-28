@@ -10,6 +10,8 @@ use crate::db::{first, select};
 use crate::error::Result;
 use crate::models::{Endpoint, Id};
 use crate::services::apis::get_api;
+use crate::services::checks::contract::request_checker;
+use crate::services::checks::json_schema::Checker;
 use crate::services::discovery::require_spec;
 use crate::services::execution::auth::find_profile;
 use crate::services::openapi::{Operation, extract_operations, resolve_refs, security_schemes};
@@ -27,6 +29,7 @@ pub struct EndpointContext {
     parameters: OnceCell<Value>,
     body: OnceCell<Value>,
     success_schema: OnceCell<Value>,
+    body_checker: OnceCell<Option<Checker<'static>>>,
 }
 
 impl EndpointContext {
@@ -48,6 +51,17 @@ impl EndpointContext {
         body["content"]
             .as_object()
             .filter(|content| !content.is_empty())
+    }
+
+    pub fn body_violation(&self, body: &Value) -> Option<String> {
+        let checker = self.body_checker.get_or_init(|| {
+            let content = self.body_content()?;
+            let (_, schema) = content.iter().find(|(media, _)| media.contains("json"))?;
+            request_checker(&self.document, schema).ok()
+        });
+        let (_, violations) = checker.as_ref()?.check(body, &str::to_string);
+        let found = violations.first()?;
+        Some(format!("{}: {}", found.location, found.message))
     }
 
     pub fn success_schema(&self) -> &Value {
@@ -117,7 +131,9 @@ pub fn load_contexts(db: &Connection, api_id: Id) -> Result<Vec<EndpointContext>
 
     let schemes = security_schemes(&document);
     let assume_secured = match &environment {
-        Some(environment) if schemes.is_empty() => find_profile(db, environment.id)?.is_some(),
+        Some(environment) if schemes.is_empty() => {
+            find_profile(db, environment.id, None)?.is_some()
+        }
         _ => false,
     };
 
@@ -147,6 +163,7 @@ pub fn load_contexts(db: &Connection, api_id: Id) -> Result<Vec<EndpointContext>
             parameters: OnceCell::new(),
             body: OnceCell::new(),
             success_schema: OnceCell::new(),
+            body_checker: OnceCell::new(),
         });
     }
     Ok(contexts)

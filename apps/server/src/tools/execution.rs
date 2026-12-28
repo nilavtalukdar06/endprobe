@@ -16,6 +16,7 @@ use crate::schemas::{
 use crate::services::apis::get_api;
 use crate::services::environments::{ensure_active_environment, upsert_variables};
 use crate::services::execution::{auth, extraction, records, runner};
+use crate::services::validation::require_name;
 
 #[derive(Clone, Copy, serde::Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -26,6 +27,7 @@ enum AuthChoice {
     Basic,
     #[serde(rename = "oauth2")]
     OAuth2,
+    Session,
     None,
 }
 
@@ -36,6 +38,7 @@ impl AuthChoice {
             AuthChoice::ApiKey => Some(AuthType::ApiKey),
             AuthChoice::Basic => Some(AuthType::Basic),
             AuthChoice::OAuth2 => Some(AuthType::OAuth2),
+            AuthChoice::Session => Some(AuthType::Session),
             AuthChoice::None => None,
         }
     }
@@ -53,8 +56,10 @@ arguments! {
         #[schemars(description = "ID of a registered API")]
         api_id: Id,
         auth_type: AuthChoice,
-        #[schemars(description = "bearer: {token, prefix?}. api_key: {key, name?, in?: header|query}. basic: {username, password}. oauth2 (client credentials): {token_url, client_id, client_secret, scope?, client_auth?: basic|body}. none: {}. Values may use {{variables}}.")]
+        #[schemars(description = "bearer: {token, prefix?}. api_key: {key, name?, in?: header|query|cookie}. basic: {username, password}. oauth2 (client credentials): {token_url, client_id, client_secret, scope?, client_auth?: basic|body}. session: {}, for an account that signs in with cookies inside the test. none: {}. Values may use {{variables}}.")]
         credentials: Map<String, Value>,
+        #[schemars(description = "Name for another account, such as other_user or admin, to use as auth_as in a request. Leave out for the login that every request uses")]
+        name: Option<String>,
     }
 
     struct SetVariables {
@@ -98,6 +103,8 @@ arguments! {
         #[schemars(description = "False connects without configured auth")]
         #[serde(default = "crate::schemas::yes")]
         use_auth: bool,
+        #[schemars(description = "Connect as this login from configure_auth in place of the default one")]
+        auth_as: Option<String>,
         #[schemars(description = "Limit for the whole conversation")]
         #[schemars(range(min = 1, max = 300_000))]
         #[serde(default = "half_minute")]
@@ -147,6 +154,7 @@ pub fn register(tools: &mut Registry) {
              params,
              api_id,
              use_auth,
+             auth_as,
              timeout_ms,
          }| {
             let spec = RequestSpec {
@@ -157,6 +165,7 @@ pub fn register(tools: &mut Registry) {
                 body: Value::Null,
                 api_id,
                 use_auth,
+                auth_as,
                 websocket: Some(WebSocketScript { protocols, script }),
             };
             runner::run_within(&spec, Duration::from_millis(timeout_ms))
@@ -164,22 +173,33 @@ pub fn register(tools: &mut Registry) {
     );
     tools.tool(
         "configure_auth",
-        "Set the authentication for an API's active environment, replacing any before it. Use \
-         auth_type \"none\" to remove it.",
+        "Set a login for an API's active environment, replacing the one with the same name. Give a \
+         name to add further accounts. Use auth_type \"none\" to remove one.",
         destroys().idempotent(true),
         |ConfigureAuth {
              api_id,
              auth_type,
              credentials,
+             name,
          }| {
             let auth_type = auth_type.auth_type();
+            let name = match name {
+                Some(name) => require_name(&name)?,
+                None => auth::DEFAULT.to_string(),
+            };
             write(|db| {
                 let environment = active_environment(db, api_id)?;
-                auth::save_profile(db, &environment, auth_type.map(|kind| (kind, &credentials)))?;
+                auth::save_profile(
+                    db,
+                    &environment,
+                    &name,
+                    auth_type.map(|kind| (kind, &credentials)),
+                )?;
                 Ok(AuthConfigured {
                     api_id,
                     environment_id: environment.id,
                     environment: environment.name,
+                    name,
                     auth_type: auth_type.map_or("none", AuthType::as_str),
                 })
             })

@@ -10,17 +10,18 @@ use super::postman_scripts::test_script;
 use crate::bail;
 use crate::compat::{dumps, dumps_pretty, head, quote, quoted, text, urlencode_body};
 use crate::error::Result;
-use crate::models::{Environment, Id};
+use crate::models::{Assertion, Environment, Id};
 use crate::schemas::PostmanExport;
 use crate::security::decrypt_value;
 use crate::services::apis::get_api;
 use crate::services::execution::Secrets;
-use crate::services::execution::auth::{Credentials, find_profile, load_credentials};
+use crate::services::execution::auth::{Credentials, KeyPlace, find_profile, load_credentials};
 use crate::services::execution::multipart::{file_of, is_multipart};
 use crate::services::execution::prepare::plain as plain_value;
 use crate::services::execution::records::current_secrets;
 use crate::services::execution::redaction::Redactor;
 use crate::services::execution::templating::{BUILT_IN, PLACEHOLDER};
+use crate::services::generation::builder::placeholder;
 use crate::services::runs::plan::plan_case;
 use crate::services::suites::get_suite;
 
@@ -51,27 +52,37 @@ fn plain(text: &str) -> String {
         .into()
 }
 
-fn without_built_ins(value: &Value, sizes: &mut BTreeSet<usize>) -> Value {
+type Sizes = BTreeSet<(&'static str, usize)>;
+
+fn without_built_ins(value: &Value, sizes: &mut Sizes) -> Value {
     map_strings(value, &mut |text| {
         let replace = |found: &Captures<'_>| {
             if let Some(name) = found.name("name") {
-                sizes.insert(0);
+                sizes.insert(("unique", 0));
                 return format!("{{{{endprobe_{}}}}}", &name.as_str()[1..]);
             }
             let number = |name: &str| found.name(name)?.as_str().parse::<usize>().ok();
             if let (Some(char), Some(times)) = (found.name("char"), number("times")) {
                 return char.as_str().repeat(times.min(MAX_REPEATED));
             }
-            let size = number("size").unwrap_or_default();
-            sizes.insert(size);
-            format!("{{{{endprobe_unique_{size}}}}}")
+            let (kind, size) = match number("digits") {
+                Some(size) => ("digits", size),
+                None => ("unique", number("size").unwrap_or_default()),
+            };
+            sizes.insert((kind, size));
+            format!("{{{{endprobe_{kind}_{size}}}}}")
         };
         BUILT_IN.replace_all(text, replace).into()
     })
 }
 
-fn built_in_script(sizes: &BTreeSet<usize>) -> Vec<String> {
-    let sizes: Vec<_> = sizes.iter().filter(|size| **size > 0).collect();
+fn built_in_script(sizes: &Sizes) -> Vec<String> {
+    let of = |wanted: &str| -> Vec<usize> {
+        let found = sizes
+            .iter()
+            .filter(|(kind, size)| *kind == wanted && *size > 0);
+        found.map(|(_, size)| *size).collect()
+    };
     let script = format!(
         "const unique = 't' + Array.from({{length: 11}}, () =>
     Math.floor(Math.random() * 36).toString(36)).join('');
@@ -79,8 +90,12 @@ pm.collectionVariables.set('endprobe_unique', unique);
 pm.collectionVariables.set('endprobe_email', unique + '@example.com');
 pm.collectionVariables.set('endprobe_uuid', pm.variables.replaceIn('{{{{$guid}}}}'));
 for (const size of {}) pm.collectionVariables.set('endprobe_unique_' + size,
-    size > 12 ? unique.padEnd(size, 'a') : unique.slice(12 - size));",
-        json!(sizes)
+    size > 12 ? unique.padEnd(size, 'a') : unique.slice(12 - size));
+const digits = Array.from(unique.slice(1), char => parseInt(char, 36) % 10).join('');
+for (const size of {}) pm.collectionVariables.set('endprobe_digits_' + size,
+    size > 11 ? digits.padEnd(size, '1') : digits.slice(11 - size));",
+        json!(of("unique")),
+        json!(of("digits"))
     );
     script.split('\n').map(str::to_string).collect()
 }
@@ -307,19 +322,23 @@ fn item(
 fn auth(
     db: &Connection,
     environment: Option<&Environment>,
+    login: Option<&str>,
     notes: &mut Vec<String>,
 ) -> Result<(Option<Value>, AuthPlace)> {
     let header = AuthPlace::AuthorizationHeader;
     let Some(environment) = environment else {
         return Ok((None, header));
     };
-    let Some(profile) = find_profile(db, environment.id)? else {
+    let Some(profile) = find_profile(db, environment.id, login)? else {
         return Ok((None, header));
     };
 
     let reference = |value: &str, variable: &str| match PLACEHOLDER.is_match(value) {
         true => plain(value),
-        false => format!("{{{{{variable}}}}}"),
+        false => match login {
+            Some(login) => placeholder(&format!("{login}_{variable}")),
+            None => placeholder(variable),
+        },
     };
     let build = |kind: &str, values: &[(&str, &str)]| {
         let entries = values
@@ -328,13 +347,13 @@ fn auth(
         Some(json!({"type": kind, kind: entries.collect::<Value>()}))
     };
     Ok(match load_credentials(&profile)? {
-        Credentials::ApiKey {
-            key,
-            name,
-            in_query,
-        } => {
-            let place = if in_query { "query" } else { "header" };
+        Credentials::ApiKey { key, name, place } => {
             let key = reference(&key, "api_key");
+            let (name, key, place) = match place {
+                KeyPlace::Header => (name, key, "header"),
+                KeyPlace::Query => (name, key, "query"),
+                KeyPlace::Cookie => ("Cookie".to_string(), format!("{name}={key}"), "header"),
+            };
             let auth = build("apikey", &[("key", &name), ("value", &key), ("in", place)]);
             (auth, AuthPlace::Key(name))
         }
@@ -360,6 +379,7 @@ fn auth(
                 (build("apikey", &entries), header)
             }
         }
+        Credentials::Session => (None, header),
         Credentials::OAuth2(_) => {
             notes.push(
                 "OAuth2 token fetching is not exported; set oauth_access_token yourself".into(),
@@ -377,7 +397,7 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
     let api = get_api(db, suite.api_id)?;
     let environment = api.active_environment(db)?;
     let mut notes = Vec::new();
-    let (auth, place) = auth(db, environment.as_ref(), &mut notes)?;
+    let (default_auth, place) = auth(db, environment.as_ref(), None, &mut notes)?;
 
     let mut folders = Vec::new();
     let mut extracted = HashSet::new();
@@ -398,14 +418,39 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
                 ));
                 continue;
             }
-            let script = test_script(&step.assertions, &step.extract)?;
-            items.push(item(
-                &record.name,
-                &without_built_ins(&step.request, &mut sizes),
-                script,
-                &place,
-                &mut notes,
-            ));
+            if step.parallel > 1 {
+                notes.push(format!(
+                    "Left out {} of {}: Postman cannot send one request several times at once",
+                    quoted(&record.name),
+                    quoted(&case.name)
+                ));
+                continue;
+            }
+            let assertions: Vec<_> = step
+                .assertions
+                .iter()
+                .cloned()
+                .map(|assertion| Assertion {
+                    expected_value: without_built_ins(&assertion.expected_value, &mut sizes),
+                    ..assertion
+                })
+                .collect();
+            let script = test_script(&assertions, &step.extract)?;
+            let request = without_built_ins(&step.request, &mut sizes);
+            let login = step.request["auth_as"].as_str();
+            let own = match login {
+                Some(login) => Some(auth(db, environment.as_ref(), Some(login), &mut notes)?),
+                None => None,
+            };
+            let place = own.as_ref().map_or(&place, |(_, place)| place);
+            let mut made = item(&record.name, &request, script, place, &mut notes);
+            if let Some((auth, _)) = &own
+                && made["request"]["auth"].is_null()
+            {
+                let none = json!({"type": "noauth"});
+                made["request"]["auth"] = auth.clone().unwrap_or(none);
+            }
+            items.push(made);
             extracted.extend(step.extract.keys().cloned());
         }
         let Some(first) = items.first_mut() else {
@@ -459,7 +504,7 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
         },
         "item": folders,
     });
-    if let Some(auth) = auth {
+    if let Some(auth) = default_auth {
         collection["auth"] = auth;
     }
 

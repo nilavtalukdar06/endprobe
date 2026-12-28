@@ -16,8 +16,9 @@ Without a request, call `list_apis`, say what is registered, and offer the jobs 
 | Job | Main tools |
 | --- | --- |
 | Set up an API | `register_api`, `discover_api`, `discover_graphql_schema`, `configure_auth` |
-| Test endpoints or changes | `generate_test_cases`, `save_test_suite`, `run_test_suite` |
-| Check access control | `generate_security_tests` |
+| Test endpoints or changes | `generate_test_cases`, `generate_behavior_tests`, `save_test_suite`, `run_test_suite` |
+| Find crashes with odd input | `fuzz_endpoint` |
+| Check access control | `generate_security_tests`, `generate_behavior_tests` |
 | Measure under load | `run_load_test` |
 | Test live connections | `execute_websocket`, `execute_graphql_subscription` |
 | Stand in for an API | `create_mock_server`, `set_mock_response` |

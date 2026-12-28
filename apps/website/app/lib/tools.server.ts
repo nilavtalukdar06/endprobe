@@ -100,7 +100,7 @@ const areas = [
     description:
       "Generate test cases, save them as suites and see what is not covered.",
     tools:
-      "generate_test_cases generate_edge_cases generate_security_tests generate_workflow_tests get_generated_tests save_test_suite add_test_cases list_test_suites get_test_case update_test_case delete_test_case delete_test_suite get_test_coverage",
+      "generate_test_cases generate_edge_cases generate_security_tests generate_behavior_tests generate_workflow_tests fuzz_endpoint get_generated_tests save_test_suite add_test_cases list_test_suites get_test_case update_test_case delete_test_case delete_test_suite get_test_coverage",
   },
   {
     slug: "running-tests",

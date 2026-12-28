@@ -1,4 +1,5 @@
-use std::sync::Mutex;
+use std::sync::{Barrier, Mutex};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use chrono::{NaiveDateTime, Utc};
@@ -84,8 +85,7 @@ pub fn send_request(prepared: &mut PreparedRequest, timeout: Duration) -> Outcom
     )
 }
 
-pub fn send_with(prepared: &mut PreparedRequest, sending: &Sending<'_>) -> Outcome {
-    let mut outcome = Outcome::default();
+pub fn authorize(prepared: &mut PreparedRequest, sending: &Sending<'_>) -> Option<String> {
     if let Some(credentials) = prepared.oauth2_in_use() {
         let token = match sending.token {
             Some(shared) => shared.get(credentials, sending.timeout),
@@ -93,12 +93,53 @@ pub fn send_with(prepared: &mut PreparedRequest, sending: &Sending<'_>) -> Outco
         };
         match token {
             Ok(token) => prepared.use_token(token),
-            Err(error) => {
-                outcome.error = Some(error.to_string());
-                return outcome;
-            }
+            Err(error) => return Some(error.to_string()),
         }
     }
+    None
+}
+
+pub fn send_with(prepared: &mut PreparedRequest, sending: &Sending<'_>) -> Outcome {
+    match authorize(prepared, sending) {
+        Some(error) => Outcome {
+            error: Some(error),
+            ..Outcome::default()
+        },
+        None => send_authorized(prepared, sending),
+    }
+}
+
+pub fn send_at_once(
+    prepared: &mut PreparedRequest,
+    sending: &Sending<'_>,
+    times: usize,
+) -> Vec<Outcome> {
+    if times < 2 {
+        return vec![send_with(prepared, sending)];
+    }
+    if let Some(error) = authorize(prepared, sending) {
+        return vec![Outcome {
+            error: Some(error),
+            ..Outcome::default()
+        }];
+    }
+    let (prepared, start) = (&*prepared, Barrier::new(times));
+    thread::scope(|scope| {
+        let send = || {
+            start.wait();
+            send_authorized(prepared, sending)
+        };
+        let sent: Vec<_> = (0..times).map(|_| scope.spawn(send)).collect();
+        let outcomes = sent.into_iter().map(|sent| match sent.join() {
+            Ok(outcome) => outcome,
+            Err(panic) => std::panic::resume_unwind(panic),
+        });
+        outcomes.collect()
+    })
+}
+
+fn send_authorized(prepared: &PreparedRequest, sending: &Sending<'_>) -> Outcome {
+    let mut outcome = Outcome::default();
     let started = Instant::now();
     if let Err(error) = network().block_on(exchange(prepared, sending, &mut outcome)) {
         outcome.error = Some(error.to_string());

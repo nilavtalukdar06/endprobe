@@ -214,7 +214,8 @@ pub fn replay(id: Id, url: &str) -> Result<ReplayResult> {
     let shown = url.split('?').next().unwrap_or_default().to_string();
     let mut prepared = PreparedRequest {
         websocket: None,
-        uses_auth: false,
+        account: None,
+        login_cookie: None,
         api_id: None,
         environment_id: None,
         method: request.method.clone(),

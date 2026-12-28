@@ -42,6 +42,14 @@ pub struct CaseResult {
 }
 
 #[derive(Serialize, JsonSchema)]
+pub struct SpecProblem {
+    pub endpoint: String,
+    pub problem: String,
+    #[schemars(description = "In how many steps this was seen.")]
+    pub steps: usize,
+}
+
+#[derive(Serialize, JsonSchema)]
 pub struct TestRunResult {
     pub execution_id: Id,
     pub suite_id: Id,
@@ -64,6 +72,10 @@ pub struct TestRunResult {
         description = "Failed cases listed without steps because there are many; analyze_failure and get_failure_details explain them."
     )]
     pub details_left_out: usize,
+    #[schemars(
+        description = "Where responses differ from the API's document. They do not fail a test; either the API or its document is wrong."
+    )]
+    pub spec_problems: Vec<SpecProblem>,
     #[schemars(description = "Cases with results so far, failures first.")]
     pub test_cases: Vec<CaseResult>,
 }

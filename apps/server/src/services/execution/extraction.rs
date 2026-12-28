@@ -134,10 +134,14 @@ fn extract_one(expression: &str, status: Option<i64>, response: &Response) -> Re
             walk_path(&document, rest)?.clone()
         }
     };
+    plain_text(&value)
+}
+
+pub fn plain_text(value: &Value) -> Result<String> {
     match value {
         Value::Null => bail!("the value is missing or null"),
-        Value::String(text) => Ok(text),
-        other => Ok(dumps(&other)),
+        Value::String(text) => Ok(text.clone()),
+        other => Ok(dumps(other)),
     }
 }
 

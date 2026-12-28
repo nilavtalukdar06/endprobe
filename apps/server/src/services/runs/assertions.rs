@@ -1,13 +1,14 @@
 use std::cmp::Ordering;
 
+use regex::Regex;
 use serde_json::Value;
 
-use crate::bail;
 use crate::compat::equal;
 use crate::error::Result;
 use crate::models::Operator;
 use crate::services::execution::extraction::{split_root, walk_path};
 use crate::services::execution::send::Outcome;
+use crate::{bail, tool_error};
 
 pub struct Verdict {
     pub passed: bool,
@@ -19,12 +20,15 @@ pub fn parse_body(text: &str) -> Value {
     serde_json::from_str(text).unwrap_or_else(|_| text.into())
 }
 
-fn resolve(field: &str, outcome: &Outcome) -> Result<Option<Value>> {
+pub fn resolve(field: &str, outcome: &Outcome) -> Result<Option<Value>> {
     let Some((source, path)) = split_root(
         field,
         &["status", "headers", "cookies", "body", "duration_ms"],
     ) else {
-        bail!("field must start with status, headers, cookies, body or duration_ms");
+        bail!(
+            "field must start with status, headers, cookies, body or duration_ms, or be succeeded \
+             or statuses"
+        );
     };
     let mut path = path.to_string();
     let node: Value = match source {
@@ -96,7 +100,7 @@ fn contains(value: &Value, expected: &Value) -> Result<bool> {
     })
 }
 
-fn less_than(value: &Value, expected: &Value) -> Result<bool> {
+fn order(value: &Value, expected: &Value) -> Result<Option<Ordering>> {
     let order = match (value, expected) {
         (Value::Number(a), Value::Number(b)) => match (a.as_i64(), b.as_i64()) {
             (Some(a), Some(b)) => Some(a.cmp(&b)),
@@ -109,14 +113,36 @@ fn less_than(value: &Value, expected: &Value) -> Result<bool> {
             type_name(expected)
         ),
     };
-    Ok(order == Some(Ordering::Less))
+    Ok(order)
+}
+
+fn length_of(value: &Value) -> Result<usize> {
+    Ok(match value {
+        Value::String(text) => text.chars().count(),
+        Value::Array(items) => items.len(),
+        Value::Object(map) => map.len(),
+        other => bail!("a value of type '{}' has no length", type_name(other)),
+    })
+}
+
+fn matches(value: &Value, pattern: &Value) -> Result<bool> {
+    let Some(pattern) = pattern.as_str() else {
+        bail!("expected must be a regular expression");
+    };
+    let pattern =
+        Regex::new(pattern).map_err(|error| tool_error!("the pattern is not valid: {error}"))?;
+    let text = match value {
+        Value::String(text) => text.clone(),
+        other => serde_json::to_string(other)?,
+    };
+    Ok(pattern.is_match(&text))
 }
 
 fn compare(operator: Operator, value: Option<&Value>, expected: &Value) -> Result<bool> {
     let Some(value) = value else {
         return Ok(match operator {
             Operator::Exists => *expected == Value::Bool(false),
-            Operator::NotEquals | Operator::NotIn => true,
+            Operator::NotEquals | Operator::NotIn | Operator::NotMatches => true,
             _ => false,
         });
     };
@@ -128,7 +154,11 @@ fn compare(operator: Operator, value: Option<&Value>, expected: &Value) -> Resul
         Operator::NotIn => is_one_of(value, expected).map(|found| !found),
         Operator::Type => Ok(expected.as_str().is_some_and(|name| has_type(value, name))),
         Operator::Contains => contains(value, expected),
-        Operator::LessThan => less_than(value, expected),
+        Operator::LessThan => Ok(order(value, expected)? == Some(Ordering::Less)),
+        Operator::GreaterThan => Ok(order(value, expected)? == Some(Ordering::Greater)),
+        Operator::Length => Ok(equal(&length_of(value)?.into(), expected)),
+        Operator::Matches => matches(value, expected),
+        Operator::NotMatches => matches(value, expected).map(|found| !found),
     }
 }
 
@@ -212,6 +242,15 @@ mod tests {
             ("headers.X-A", Equals, json!("1"), true),
             ("duration_ms", LessThan, json!(12.5), true),
             ("duration_ms", LessThan, json!(12), false),
+            ("duration_ms", GreaterThan, json!(11), true),
+            ("body.n", GreaterThan, json!(1), false),
+            ("body.s", Length, json!(3), true),
+            ("body.l", Length, json!(1), false),
+            ("body.s", Matches, json!("^a.c$"), true),
+            ("body", Matches, json!(r#""s":"abc""#), true),
+            ("body", NotMatches, json!("(?i)password"), true),
+            ("body.nope", NotMatches, json!("a"), true),
+            ("body.nope", Matches, json!("a"), false),
         ] {
             assert_eq!(
                 check(field, operator, expected.clone()).0,
@@ -228,7 +267,8 @@ mod tests {
         assert_eq!(message("body.nope", Equals, json!(1)), "field is missing");
         assert_eq!(
             message("junk.a", Equals, json!(1)),
-            "could not evaluate: field must start with status, headers, cookies, body or duration_ms"
+            "could not evaluate: field must start with status, headers, cookies, body or duration_ms, \
+             or be succeeded or statuses"
         );
         assert_eq!(
             message("body.s", LessThan, json!(1)),

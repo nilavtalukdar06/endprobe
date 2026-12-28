@@ -71,6 +71,7 @@ impl<'a> Creators<'a> {
             extract: Map::from_iter([(variable.clone(), expression.into())]),
             assertions: vec![success_status(creator)],
             timeout_ms: None,
+            parallel: None,
         });
         self.made.insert(creator.endpoint_id, variable.clone());
         Some(variable)
@@ -113,6 +114,24 @@ impl<'a> Creators<'a> {
             };
         }
     }
+}
+
+pub fn is_creatable(context: &EndpointContext, all: &[EndpointContext]) -> bool {
+    let path = &context.operation.path;
+    let Some(last) = PATH_PARAMETER.captures_iter(path).last() else {
+        return false;
+    };
+    let collection = collection_of(path, &last[1]);
+    let creators = Creators {
+        all,
+        secured: true,
+        steps: Vec::new(),
+        made: HashMap::new(),
+        waiting: Vec::new(),
+    };
+    let resource = resources(collection).pop();
+    let id = |creator| id_expression(creator, &resource?);
+    creators.at(collection).and_then(id).is_some()
 }
 
 pub fn with_records(

@@ -48,12 +48,14 @@ impl Generator<'_> {
                 extract: Map::new(),
                 assertions,
                 timeout_ms: None,
+                parallel: None,
             }],
         }
     }
 
     fn post(&self, body: Value) -> RequestTemplate {
         RequestTemplate {
+            auth_as: None,
             method: "POST".into(),
             url: self.path.into(),
             headers: Map::new(),

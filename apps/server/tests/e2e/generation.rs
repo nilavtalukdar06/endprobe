@@ -147,7 +147,9 @@ fn drafts_for_endpoints() {
         "generate_security_tests",
         json!({"endpoint_id": ids["GET /orders/{id}"]}),
     );
-    assert_eq!(list(&security["test_cases"]).len(), 6);
+    assert_eq!(list(&security["test_cases"]).len(), 5);
+    let notes = security["notes"].to_string();
+    assert!(notes.contains("generate_behavior_tests"), "{notes}");
     let public = c.drafts(
         "generate_security_tests",
         json!({"endpoint_id": ids["POST /users"]}),

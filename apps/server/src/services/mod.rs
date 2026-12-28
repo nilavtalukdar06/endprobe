@@ -9,6 +9,7 @@ pub mod environments;
 pub mod execution;
 pub mod export;
 pub mod files;
+pub mod fuzz;
 pub mod generation;
 pub mod graphql;
 pub mod history;

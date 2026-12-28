@@ -1,6 +1,8 @@
 use serde_json::{Map, Value, json};
 
 use crate::compat::{get, head, length, truthy};
+
+use super::patterns::matching;
 use crate::services::execution::templating::repeated;
 
 pub type Schema = Map<String, Value>;
@@ -266,6 +268,13 @@ pub fn bounds(schema: &Schema) -> (Option<Value>, Option<Value>) {
 
 fn string(schema: &Schema, is_response: bool) -> Value {
     let limit = |key: &str| schema.get(key).and_then(Value::as_u64);
+    if let Some(pattern) = schema.get("pattern").and_then(Value::as_str) {
+        let least = limit("minLength").unwrap_or(0);
+        let most = limit("maxLength").unwrap_or(u64::MAX);
+        if let Some(value) = matching(pattern, least, most, false) {
+            return value.into();
+        }
+    }
     let format = schema
         .get("format")
         .and_then(Value::as_str)

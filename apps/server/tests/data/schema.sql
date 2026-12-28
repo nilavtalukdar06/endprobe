@@ -66,7 +66,7 @@ CREATE TABLE auth_profiles (
 	configuration JSON NOT NULL, 
 	created_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL, 
 	PRIMARY KEY (id), 
-	CONSTRAINT ck_auth_profiles_auth_type CHECK (auth_type IN ('bearer', 'api_key', 'basic', 'oauth2')), 
+	CONSTRAINT ck_auth_profiles_auth_type CHECK (auth_type IN ('bearer', 'api_key', 'basic', 'oauth2', 'session')), 
 	FOREIGN KEY(api_id) REFERENCES apis (id) ON DELETE CASCADE, 
 	FOREIGN KEY(environment_id) REFERENCES environments (id) ON DELETE CASCADE
 );
@@ -191,6 +191,7 @@ CREATE TABLE step_results (
 	actual_status_code INTEGER, 
 	duration_ms INTEGER, 
 	error_message TEXT, 
+	spec_problems JSON, 
 	executed_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL, 
 	PRIMARY KEY (id), 
 	CONSTRAINT ck_step_results_status CHECK (status IN ('passed', 'failed', 'skipped')), 
@@ -256,6 +257,7 @@ CREATE TABLE test_steps (
 	request_config JSON NOT NULL, 
 	extract_variables JSON, 
 	timeout_ms INTEGER, 
+	options JSON, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(endpoint_id) REFERENCES endpoints (id) ON DELETE SET NULL, 
 	FOREIGN KEY(test_case_id) REFERENCES test_cases (id) ON DELETE CASCADE
