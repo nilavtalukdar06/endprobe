@@ -102,6 +102,14 @@ impl Registry {
             .collect()
     }
 
+    pub fn published(&self) -> Vec<Tool> {
+        let mut definitions = self.definitions();
+        for definition in &mut definitions {
+            definition.output_schema = None;
+        }
+        definitions
+    }
+
     pub fn call(&self, name: &str, arguments: Map<String, Value>) -> CallToolResult {
         let Some(entry) = self
             .entries
