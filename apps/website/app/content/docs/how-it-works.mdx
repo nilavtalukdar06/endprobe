@@ -33,6 +33,10 @@ Your agent  <── MCP over stdio ──>  Endprobe  <── HTTP ──>  Your
 
 Everything lives in a SQLite database on your computer. See [Data & Backups](/docs/operations/data-and-backups).
 
+## Mock servers and webhooks
+
+The server that your client starts opens no network port, and ends with your session. [Mock servers](/docs/testing/mock-servers) and [webhooks](/docs/testing/webhooks) must stay reachable, so `endprobe serve` runs separately and shares the same data folder. You need it only for these two.
+
 ## Long runs
 
 A run does not have to finish within one tool call. The run tools wait for 30 seconds by default, then return while the run continues in the background. The agent checks on it with `get_test_results`.

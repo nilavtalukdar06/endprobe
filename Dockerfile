@@ -13,13 +13,15 @@ RUN apt-get update \
     && install -d -o app -g app -m 700 /data
 COPY --from=build /app/target/release/endprobe /usr/local/bin/endprobe
 ENV ENDPROBE_DATA_DIR=/data \
-    ENDPROBE_FILES_DIR=/workspace
+    ENDPROBE_FILES_DIR=/workspace \
+    ENDPROBE_LISTEN=0.0.0.0:4010
 USER app
 WORKDIR /data
 VOLUME /data
+EXPOSE 4010
 LABEL io.modelcontextprotocol.server.name="io.github.nilavtalukdar06/endprobe" \
       org.opencontainers.image.title="Endprobe" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.description="Lets AI coding agents discover, test and load test REST and GraphQL APIs" \
+      org.opencontainers.image.description="Lets AI coding agents discover, test, load test and mock APIs" \
       org.opencontainers.image.source="https://github.com/nilavtalukdar06/endprobe"
 ENTRYPOINT ["/usr/bin/tini", "--", "endprobe"]

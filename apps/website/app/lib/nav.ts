@@ -91,6 +91,8 @@ export const docGroups: DocGroup[] = [
       { slug: "testing/running-tests", title: "Running Tests", icon: "play" },
       { slug: "testing/graphql", title: "GraphQL", icon: "braces" },
       { slug: "testing/load-testing", title: "Load Testing", icon: "gauge" },
+      { slug: "testing/mock-servers", title: "Mock Servers", icon: "stack" },
+      { slug: "testing/webhooks", title: "Webhooks", icon: "send" },
     ],
   },
   {
@@ -118,6 +120,8 @@ export const docGroups: DocGroup[] = [
       { slug: "tools/writing-tests", title: "Writing Tests", icon: "pencil" },
       { slug: "tools/running-tests", title: "Running Tests", icon: "play" },
       { slug: "tools/load-testing", title: "Load Testing", icon: "gauge" },
+      { slug: "tools/mock-servers", title: "Mock Servers", icon: "stack" },
+      { slug: "tools/webhooks", title: "Webhooks", icon: "send" },
       { slug: "tools/validation", title: "Validation", icon: "seal" },
       { slug: "tools/analysis", title: "Analysis", icon: "chart" },
       { slug: "tools/export", title: "Export", icon: "export" },
