@@ -1,5 +1,7 @@
 use serde_json::{Value, json};
 
+use crate::tools::register_tools;
+
 const HELP: &str = "\
 Endprobe lets AI coding agents test backend APIs.
 
@@ -36,6 +38,7 @@ pub fn action(arguments: &[String], program: &str) -> Action {
     match arguments[..] {
         [] => Action::Connect,
         ["serve"] => Action::Listen,
+        ["tools"] => Action::Print(pretty(&json!(register_tools().definitions()))),
         ["--version" | "-V"] => Action::Print(format!("endprobe {}", env!("CARGO_PKG_VERSION"))),
         ["--help" | "-h" | "help"] => Action::Print(HELP.into()),
         ["config", client] => match config(client, program) {
