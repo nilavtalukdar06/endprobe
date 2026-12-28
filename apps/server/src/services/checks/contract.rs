@@ -115,9 +115,75 @@ pub fn candidate_paths(url: &str, base_urls: &[String], spec_base: &str) -> Vec<
     unique
 }
 
-fn to_json_schema(node: &Value) -> Value {
+#[derive(Clone, Copy, PartialEq)]
+pub enum Side {
+    Request,
+    Response,
+}
+
+impl Side {
+    fn hidden(self) -> &'static str {
+        match self {
+            Side::Request => "readOnly",
+            Side::Response => "writeOnly",
+        }
+    }
+}
+
+fn forgive_hidden(schema: &mut Map<String, Value>, hidden: &str) {
+    if let (Some(Value::Object(properties)), Some(Value::Array(required))) =
+        (schema.get("properties"), schema.get("required"))
+    {
+        let is_hidden = |name: &Value| {
+            let property = name.as_str().and_then(|name| properties.get(name));
+            property.and_then(|property| get(property, hidden)) == Some(&Value::Bool(true))
+        };
+        let required: Vec<_> = required
+            .iter()
+            .filter(|name| !is_hidden(name))
+            .cloned()
+            .collect();
+        if required.is_empty() {
+            schema.shift_remove("required");
+        } else {
+            schema.insert("required".to_string(), required.into());
+        }
+    }
+}
+
+fn forgive_all_hidden(node: &Value, hidden: &str) -> Value {
+    match node {
+        Value::Array(items) => items
+            .iter()
+            .map(|item| forgive_all_hidden(item, hidden))
+            .collect(),
+        Value::Object(map) => {
+            let mut map: Map<_, _> = map
+                .iter()
+                .map(|(key, value)| {
+                    let value = if DATA_KEYS.contains(&key.as_str()) {
+                        value.clone()
+                    } else {
+                        forgive_all_hidden(value, hidden)
+                    };
+                    (key.clone(), value)
+                })
+                .collect();
+            forgive_hidden(&mut map, hidden);
+            map.into()
+        }
+        other => other.clone(),
+    }
+}
+
+fn to_json_schema(node: &Value, side: Side) -> Value {
     let map = match node {
-        Value::Array(items) => return items.iter().map(to_json_schema).collect(),
+        Value::Array(items) => {
+            return items
+                .iter()
+                .map(|item| to_json_schema(item, side))
+                .collect();
+        }
         Value::Object(map) => map,
         other => return other.clone(),
     };
@@ -130,7 +196,7 @@ fn to_json_schema(node: &Value) -> Value {
                 if is_data {
                     value.clone()
                 } else {
-                    to_json_schema(value)
+                    to_json_schema(value, side)
                 },
             )
         })
@@ -145,24 +211,7 @@ fn to_json_schema(node: &Value) -> Value {
         result.shift_remove("required");
     }
 
-    if let (Some(Value::Object(properties)), Some(Value::Array(required))) =
-        (result.get("properties"), result.get("required"))
-    {
-        let write_only = |name: &Value| {
-            let property = name.as_str().and_then(|name| properties.get(name));
-            property.and_then(|property| get(property, "writeOnly")) == Some(&Value::Bool(true))
-        };
-        let required: Vec<_> = required
-            .iter()
-            .filter(|name| !write_only(name))
-            .cloned()
-            .collect();
-        if required.is_empty() {
-            result.shift_remove("required");
-        } else {
-            result.insert("required".to_string(), required.into());
-        }
-    }
+    forgive_hidden(&mut result, side.hidden());
     let nullable = ["nullable", "x-nullable"].map(|key| result.get(key) == Some(&true.into()));
     if nullable.contains(&true) {
         result.shift_remove("nullable");
@@ -172,19 +221,18 @@ fn to_json_schema(node: &Value) -> Value {
     result.into()
 }
 
-fn schema_violations(
+pub fn schema_violations(
     document: &Value,
     schema: &Value,
-    response: &StoredResponse,
+    side: Side,
     body: &Value,
+    show: &dyn Fn(&str) -> String,
 ) -> Result<(usize, Vec<Violation>)> {
     let modern = get(document, "openapi").is_some_and(|version| text(version).starts_with("3.1"));
-    let convert = |node: &Value| {
-        if modern {
-            node.clone()
-        } else {
-            to_json_schema(node)
-        }
+    let convert = |node: &Value| match side {
+        _ if !modern => to_json_schema(node, side),
+        Side::Request => forgive_all_hidden(node, side.hidden()),
+        Side::Response => node.clone(),
     };
     let convert_all = |schemas: &Value| -> Value {
         let schemas = schemas.as_object().into_iter().flatten();
@@ -205,10 +253,10 @@ fn schema_violations(
     } else {
         Draft::Draft4
     };
-    Ok(Checker::new(&root, draft)?.check(body, response))
+    Ok(Checker::new(&root, draft)?.check(body, show))
 }
 
-fn documented_response(responses: &Map<String, Value>, status: i64) -> Option<&Value> {
+pub fn documented_key(responses: &Map<String, Value>, status: i64) -> Option<String> {
     let class = status / 100;
     let keys = [
         status.to_string(),
@@ -216,10 +264,10 @@ fn documented_response(responses: &Map<String, Value>, status: i64) -> Option<&V
         format!("{class}xx"),
         "default".into(),
     ];
-    keys.iter().find_map(|key| responses.get(key))
+    keys.into_iter().find(|key| responses.contains_key(key))
 }
 
-fn media_matches(documented: &str, actual: &str) -> bool {
+pub fn media_matches(documented: &str, actual: &str) -> bool {
     let documented = documented
         .split(';')
         .next()
@@ -293,7 +341,8 @@ fn check(
     findings: &mut Findings,
 ) -> Result<()> {
     let status = response.status_code;
-    let Some(documented) = documented_response(&operation.response_schema, status) else {
+    let key = documented_key(&operation.response_schema, status);
+    let Some(documented) = key.and_then(|key| operation.response_schema.get(&key)) else {
         let listed: Vec<_> = operation
             .response_schema
             .keys()
@@ -368,7 +417,10 @@ fn check(
             .warnings
             .push("The stored body was truncated, so it was not checked".into());
     } else if let Some(body) = response.json()? {
-        let (count, violations) = schema_violations(document, schema, response, &body)?;
+        let (count, violations) =
+            schema_violations(document, schema, Side::Response, &body, &|text| {
+                response.show_text(text)
+            })?;
         findings.count = count;
         findings.violations = violations;
     } else {
@@ -431,6 +483,6 @@ mod tests {
                 "c": {"minimum": 1, "exclusiveMinimum": true},
             },
         });
-        assert_eq!(to_json_schema(&given), expected);
+        assert_eq!(to_json_schema(&given, Side::Response), expected);
     }
 }

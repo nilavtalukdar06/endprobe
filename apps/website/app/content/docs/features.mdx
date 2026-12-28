@@ -80,6 +80,18 @@ Repeat a test case with up to 50 users at once, and get response times, throughp
 
 Read more in [Load Testing](/docs/testing/load-testing).
 
+## Stand in for an API
+
+A mock server answers like the API in an OpenAPI document. It remembers what is created and deleted, refuses wrong requests, and returns errors or slow responses when you ask for them.
+
+Read more in [Mock Servers](/docs/testing/mock-servers).
+
+## Receive webhooks
+
+Record the webhooks that an API sends, wait for one with the right contents, and replay it to your own code after a fix.
+
+Read more in [Webhooks](/docs/testing/webhooks).
+
 ## Explain failures
 
 Failures are grouped by probable cause. Likely bugs in the API, such as a server error or accepted invalid input, are kept apart from problems in the test setup, such as an expired token or a missing variable. Each group comes with a severity and a next step.
@@ -111,11 +123,11 @@ Read more in [Security](/docs/operations/security).
 
 ## Run locally, with your client
 
-The server is one program with an embedded database. There is no account, no hosted service and no open port. It works with [Claude Code](/docs/integrations/claude-code) and [Codex](/docs/integrations/codex) through plugins, and with [many other clients](/docs/integrations/overview).
+The server is one program with an embedded database. There is no account and no hosted service. It works with [Claude Code](/docs/integrations/claude-code) and [Codex](/docs/integrations/codex) through plugins, and with [many other clients](/docs/integrations/overview).
 
 ## What it does not do
 
-There is no support for WebSocket, gRPC, mock servers or scheduled runs. See [Limits](/docs/operations/limits) for the full list.
+There is no support for WebSocket, gRPC or scheduled runs. See [Limits](/docs/operations/limits) for the full list.
 
 ## Next steps
 

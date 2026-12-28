@@ -17,7 +17,8 @@ use crate::{prompts, resources};
 
 const INSTRUCTIONS: &str = "Test backend APIs: register one, discover its endpoints, generate and \
     save tests, run them, then analyze failures and compare runs with a baseline. For GraphQL, use \
-    discover_graphql_schema and the other graphql tools. run_load_test repeats a saved test case. Use list_apis \
+    discover_graphql_schema and the other graphql tools. run_load_test repeats a saved test case. create_mock_server stands in for an API, \
+    and create_webhook records what is sent to it. Use list_apis \
     to find API IDs, get_api_details for environment IDs and list_test_suites for suite and test \
     case IDs. Run discover_api before the endpoint and generation tools. Pass api_id when \
     executing requests to use stored auth and {{variables}}.";

@@ -137,10 +137,14 @@ pub fn string_of_length(length: u64) -> String {
 }
 
 pub fn sample(schema: &Value) -> Value {
-    sample_at(schema, 0)
+    sample_at(schema, 0, false)
 }
 
-fn sample_at(schema: &Value, depth: usize) -> Value {
+pub fn sample_response(schema: &Value) -> Value {
+    sample_at(schema, 0, true)
+}
+
+fn sample_at(schema: &Value, depth: usize, is_response: bool) -> Value {
     let schema = flatten(schema);
     if let Some(value) = declared_value(&schema) {
         return value.clone();
@@ -149,20 +153,24 @@ fn sample_at(schema: &Value, depth: usize) -> Value {
         Some("object") => {
             let properties = properties(&schema);
             let names = match required(&schema) {
-                names if names.is_empty() => properties.keys().cloned().collect(),
+                names if names.is_empty() || is_response => properties.keys().cloned().collect(),
                 names => names,
             };
             if depth >= MAX_DEPTH {
                 return json!({});
             }
-            let writable = names
-                .into_iter()
-                .filter(|name| !property(&schema, name).get("readOnly").is_some_and(truthy));
-            writable
+            let hidden = if is_response { "writeOnly" } else { "readOnly" };
+            let shown = names.into_iter().filter(|name| {
+                let property = property(&schema, name);
+                let is_loop = is_response && property.contains_key("$ref");
+                !is_loop && !property.get(hidden).is_some_and(truthy)
+            });
+            shown
                 .map(|name| {
                     let value = sample_at(
                         &properties.get(&name).cloned().unwrap_or(json!({})),
                         depth + 1,
+                        is_response,
                     );
                     (name, value)
                 })
@@ -172,8 +180,18 @@ fn sample_at(schema: &Value, depth: usize) -> Value {
             if depth >= MAX_DEPTH {
                 return json!([]);
             }
+            let is_loop = schema
+                .get("items")
+                .is_some_and(|items| get(items, "$ref").is_some());
+            if is_response && is_loop {
+                return json!([]);
+            }
             let least = schema.get("minItems").and_then(Value::as_u64).unwrap_or(1);
-            let item = sample_at(schema.get("items").unwrap_or(&Value::Null), depth + 1);
+            let item = sample_at(
+                schema.get("items").unwrap_or(&Value::Null),
+                depth + 1,
+                is_response,
+            );
             vec![item; least.clamp(1, 20) as usize].into()
         }
         Some("integer") => number(&schema, true),

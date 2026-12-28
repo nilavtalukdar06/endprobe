@@ -19,7 +19,7 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 const image = "nilavtalukdar1/endprobe";
 const repository = "https://github.com/nilavtalukdar06/endprobe";
 const description =
-  "Discover, test, load test and analyze REST and GraphQL APIs";
+  "Discover, test, load test and mock REST and GraphQL APIs";
 const version = read("apps/server/Cargo.toml").match(
   /^version = "(.+)"$/m,
 )[1];
@@ -40,6 +40,11 @@ function dockerArgs({ folder, prompts = true } = {}) {
 
 const server = (options) => ({ command: "docker", args: dockerArgs(options) });
 const servers = (options) => ({ mcpServers: { endprobe: server(options) } });
+
+const serveCommand = [
+  "docker run -d --name endprobe-serve --restart unless-stopped",
+  `-p 127.0.0.1:4010:4010 -v endprobe-data:/data ${image} serve`,
+].join(" ");
 
 const skillsFolder = "plugins/endprobe/skills";
 const skills = readdirSync(join(root, skillsFolder))
@@ -188,7 +193,7 @@ const pages = readdirSync(join(root, docs), { recursive: true })
   .filter((path) => path.endsWith(".mdx") && !path.includes("changelog"))
   .map((path) => `${docs}/${path.replaceAll("\\", "/")}`);
 const optional = /^(\S+:\/workspace:ro|ENDPROBE_SECRET_KEY|ENDPROBE_PROMPTS=off)$/;
-for (const path of ["README.md", ...pages]) {
+for (const path of ["README.md", "integrations/docker-hub.md", ...pages]) {
   const text = read(path);
   const compare = (words, shown) => {
     const plain = [];
@@ -203,6 +208,15 @@ for (const path of ["README.md", ...pages]) {
   };
   for (const [shown] of text.matchAll(/docker (run -i .*)/g)) {
     compare(shown.replace(/`.*$/, "").trim().split(/\s+/).slice(1), shown);
+  }
+  for (const [shown] of text.matchAll(/docker run -d .*serve$/gm)) {
+    const usual = shown
+      .replace("127.0.0.1:4020:", "127.0.0.1:4010:")
+      .replace(/-e ENDPROBE_PUBLIC_URL=\S+ /, "")
+      .replace(/--network \S+ /, "");
+    if (usual !== serveCommand) {
+      problems.push(`${path} has a different serve command: ${shown}`);
+    }
   }
   for (const [shown, list] of text.matchAll(
     /\[\s*((?:"docker",\s*)?"run",\s*"-i"[^\]]*)\]/g,

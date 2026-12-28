@@ -117,6 +117,21 @@ const areas = [
     tools: "run_load_test get_load_test_results list_load_tests stop_load_test",
   },
   {
+    slug: "mock-servers",
+    title: "Mock Servers",
+    description:
+      "Stand in for an API, choose its answers and see what it was sent.",
+    tools:
+      "create_mock_server list_mock_servers set_mock_response reset_mock_server delete_mock_server list_received_requests get_received_request",
+  },
+  {
+    slug: "webhooks",
+    title: "Webhooks",
+    description: "Receive webhooks, wait for them and send them again.",
+    tools:
+      "create_webhook list_webhooks wait_for_webhook replay_webhook delete_webhook",
+  },
+  {
     slug: "validation",
     title: "Validation",
     description:

@@ -372,6 +372,51 @@ table!(LoadTest in "load_tests" {
     completed_at: Option<Time>,
 });
 
+table!(Listener in "listeners" {
+    url: String,
+    version: String,
+    seen_at: Time,
+});
+
+table!(MockServer in "mock_servers" {
+    id: Id,
+    api_id: Id,
+    name: String,
+    stateful: bool,
+    validate_requests: bool,
+    require_auth: bool,
+    resets: i64,
+});
+
+table!(MockResponse in "mock_responses" {
+    id: Id,
+    method: String,
+    path: String,
+    status_code: u16,
+    headers: Value as Json,
+    body: Value as Json,
+    has_body: bool,
+    delay_ms: u32,
+    times_left: Option<i64>,
+});
+
+table!(Webhook in "webhooks" {
+    id: Id,
+    name: String,
+    status_code: u16,
+    response_body: Value as Json,
+});
+
+table!(ReceivedRequest in "received_requests" {
+    id: Id,
+    webhook_id: Option<Id>,
+    method: String,
+    path: String,
+    status_code: u16,
+    payload_encrypted: String,
+    received_at: Time,
+});
+
 table!(StepResult in "step_results" {
     id: Id,
     test_case_id: Id,

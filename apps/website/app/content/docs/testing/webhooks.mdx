@@ -1,0 +1,55 @@
+---
+title: Webhooks
+description: Receive webhooks on your computer, check them and send them again
+---
+
+A webhook in Endprobe is a URL that records every request sent to it. Use it to test the webhooks your API sends, or to work on code that receives them.
+
+It needs the same second container as mock servers. [Start it once](/docs/testing/mock-servers#start-the-server).
+
+## Test what your API sends
+
+> Create an order, then check that a webhook with its ID and the status "paid" arrives.
+
+Your agent then:
+
+1. Creates a webhook with `create_webhook`, which returns a URL such as `http://localhost:4010/hook/orders`
+2. Sets that URL in your API. An API in a container uses `http://host.docker.internal:4010/hook/orders`, or [a shared network](/docs/testing/mock-servers#reach-it-from-a-container) on Linux
+3. Triggers the event
+4. Calls `wait_for_webhook` with [assertions](/docs/testing/assertions)
+
+The fields to check are `method`, `path`, `query.<name>`, `headers.<name>` and `body.<path>`. JSON and form bodies are parsed.
+
+`wait_for_webhook` waits up to 30 seconds by default, and also accepts requests from the minute before. If nothing matches, it says how many requests arrived and how the newest one differs.
+
+To see how your API copes with a receiver that fails, create the webhook with another `status_code`, such as 500.
+
+## Work on code that receives webhooks
+
+Record one real event, then send it to your code as often as you need:
+
+> Replay the last payment webhook to my handler on port 3000.
+
+`replay_webhook` sends the same method, headers and bytes, so signatures still fit. Under Docker, your handler is at `http://host.docker.internal:3000`.
+
+> [!NOTE]
+> Some senders, such as Stripe and Slack, sign the time as well. Their libraries refuse an event that is more than a few minutes old, so record a new one.
+
+## Services on the internet
+
+A service such as GitHub or Stripe cannot reach your computer by itself. A tunnel gives your computer a public address. With [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), for example:
+
+```sh
+cloudflared tunnel --url http://localhost:4010
+```
+
+Give the service the address it prints, followed by `/hook/` and the webhook's name.
+
+> [!WARNING]
+> While the tunnel is open, anyone who knows the address can send webhooks and call your mock servers. Close it when you are done.
+
+Many services also have a command line program that forwards test events to a local URL, which needs no tunnel.
+
+## What is kept
+
+The newest 200 requests of each webhook are kept, with headers and bodies encrypted. Tools mask values whose names look secret. Bodies can have up to 1 MB.

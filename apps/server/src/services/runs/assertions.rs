@@ -138,7 +138,16 @@ pub fn evaluate(field: &str, operator: Operator, expected: &Value, outcome: &Out
     if field.starts_with("body") && outcome.response.truncated {
         return failed("the response body was truncated".into());
     }
-    let compared = resolve(field, outcome).and_then(|value| {
+    judge(operator, expected, resolve(field, outcome))
+}
+
+pub fn judge(operator: Operator, expected: &Value, found: Result<Option<Value>>) -> Verdict {
+    let failed = |message: String| Verdict {
+        passed: false,
+        actual: Value::Null,
+        message: Some(message),
+    };
+    let compared = found.and_then(|value| {
         let passed = compare(operator, value.as_ref(), expected)?;
         Ok((value, passed))
     });

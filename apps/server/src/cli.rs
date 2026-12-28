@@ -5,6 +5,7 @@ Endprobe lets AI coding agents test backend APIs.
 
 Usage:
   endprobe                   Start the MCP server on standard input and output
+  endprobe serve             Run the mock servers and receive webhooks over HTTP
   endprobe config <client>   Show how to connect a client to this program
   endprobe --version         Show the version
   endprobe --help            Show this help
@@ -17,11 +18,14 @@ Settings (environment variables):
   ENDPROBE_FILES_DIR    Folder that documents and uploads may be read from
   ENDPROBE_SECRET_KEY   Key that encrypts stored secrets
   ENDPROBE_PROMPTS      Set to off to hide the server's prompts
+  ENDPROBE_LISTEN       Address for serve. Default: 127.0.0.1:4010
+  ENDPROBE_PUBLIC_URL   URL that others reach serve at, if it is a different one
 
 Documentation: https://github.com/nilavtalukdar06/endprobe";
 
 pub enum Action {
-    Serve,
+    Connect,
+    Listen,
     Print(String),
     Refuse(String),
 }
@@ -29,7 +33,8 @@ pub enum Action {
 pub fn action(arguments: &[String], program: &str) -> Action {
     let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
     match arguments[..] {
-        [] => Action::Serve,
+        [] => Action::Connect,
+        ["serve"] => Action::Listen,
         ["--version" | "-V"] => Action::Print(format!("endprobe {}", env!("CARGO_PKG_VERSION"))),
         ["--help" | "-h" | "help"] => Action::Print(HELP.into()),
         ["config", client] => match config(client, program) {
