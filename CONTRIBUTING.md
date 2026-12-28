@@ -267,7 +267,7 @@ files of every client:
 
 ```sh
 npm run integrations              # after changing a skill, the version or the command
-npm run integrations -- --check   # what CI runs. It compares the documentation too
+npm run integrations -- --check   # checks that the files and documentation match
 claude plugin validate .
 ```
 
@@ -277,7 +277,7 @@ A new skill must also be added to the list in `apps/server/src/prompts.rs`.
 
 1. Set the new version in `apps/server/Cargo.toml`, run `cargo check` and
    `npm run integrations`, and update the changelog.
-2. Merge it into `main` once CI has passed.
+2. Merge it into `main` once the checks above pass on your computer.
 3. Publish the image to Docker Hub, for both processor types:
 
    ```sh
