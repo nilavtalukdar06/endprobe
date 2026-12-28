@@ -8,13 +8,13 @@ use crate::db::{self, count, first, select};
 use crate::error::Result;
 use crate::models::{AsJson, Id, ReceivedRequest, Time, Webhook};
 use crate::schemas::{AssertionSpec, ReplayResult, WaitResult, WebhookDetail};
-use crate::services::execution::extraction::{split_root, walk_path};
+use crate::services::emails;
 use crate::services::execution::prepare::PreparedRequest;
 use crate::services::execution::redaction::MASK;
 use crate::services::execution::send::send_request;
 use crate::services::listener::{self, Answer, Incoming};
 use crate::services::mocks::url_name;
-use crate::services::received::{self, Owner, Payload, mask};
+use crate::services::received::{self, Owner, mask};
 use crate::services::runs::assertions::{judge, parse_body};
 use crate::services::validation::require_http_url;
 use crate::{bail, tool_error};
@@ -118,32 +118,13 @@ pub fn receive(name: &str, rest: &str, incoming: &Incoming) -> Result<Answer> {
     })
 }
 
-fn field(request: &ReceivedRequest, payload: &Payload, field: &str) -> Result<Option<Value>> {
-    let roots = ["method", "path", "query", "headers", "body"];
-    let Some((source, path)) = split_root(field, &roots) else {
-        bail!("field must start with method, path, query, headers or body");
-    };
-    let mut path = path.to_string();
-    let node: Value = match source {
-        "method" => request.method.clone().into(),
-        "path" => request.path.clone().into(),
-        "query" => payload.query_map().into(),
-        "headers" => {
-            path = path.to_lowercase();
-            payload.header_map().into()
-        }
-        _ => payload.parsed_body(),
-    };
-    Ok(walk_path(&node, &path).ok().cloned())
-}
-
 fn mismatches(request: &ReceivedRequest, wanted: &[AssertionSpec]) -> Result<Vec<String>> {
     if wanted.is_empty() {
         return Ok(Vec::new());
     }
     let payload = received::load(request)?;
     let problems = wanted.iter().filter_map(|wanted| {
-        let found = field(request, &payload, &wanted.field);
+        let found = received::field(request, &payload, &wanted.field);
         let verdict = judge(wanted.operator, &wanted.expected, found);
         if verdict.passed {
             return None;
@@ -161,33 +142,45 @@ fn mismatches(request: &ReceivedRequest, wanted: &[AssertionSpec]) -> Result<Vec
     Ok(problems.collect())
 }
 
-pub fn wait(
-    id: Id,
-    wanted: &[AssertionSpec],
-    since_seconds: f64,
-    wait_seconds: f64,
-) -> Result<WaitResult> {
-    db::read(|db| get(db, id))?;
-    let back = chrono::Duration::milliseconds((since_seconds * 1000.0) as i64);
+#[derive(Default)]
+pub struct Waiting<'a> {
+    pub to: Option<&'a str>,
+    pub wanted: &'a [AssertionSpec],
+    pub since_seconds: f64,
+    pub wait_seconds: f64,
+}
+
+pub fn wait(owner: Owner, waiting: &Waiting<'_>) -> Result<WaitResult> {
+    if let Owner::Webhook(id) = owner {
+        db::read(|db| get(db, id))?;
+    }
+    let back = chrono::Duration::milliseconds((waiting.since_seconds * 1000.0) as i64);
     let start = Time(Time::now().0 - back);
-    let deadline = Instant::now() + Duration::from_secs_f64(wait_seconds);
+    let deadline = Instant::now() + Duration::from_secs_f64(waiting.wait_seconds);
+    let mut seen = 0;
     let mut looked_at = 0;
     let mut newest = Vec::new();
     loop {
-        let found = db::read(|db| received::since(db, Owner::Webhook(id), start))?;
-        for request in found.iter().skip(looked_at) {
-            newest = mismatches(request, wanted)?;
+        let found = db::read(|db| received::since(db, owner, start))?;
+        for request in found.iter().skip(seen) {
+            if let Some(to) = waiting.to
+                && !emails::is_to(&received::load(request)?, to)
+            {
+                continue;
+            }
+            looked_at += 1;
+            newest = mismatches(request, waiting.wanted)?;
             if newest.is_empty() {
                 return Ok(WaitResult {
                     matched: true,
                     request: Some(received::describe(request)?),
-                    received: found.len(),
+                    received: looked_at,
                     mismatches: Vec::new(),
                     serving: db::read(listener::status)?,
                 });
             }
         }
-        looked_at = found.len();
+        seen = found.len();
         if Instant::now() >= deadline {
             return Ok(WaitResult {
                 matched: false,

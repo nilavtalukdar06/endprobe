@@ -45,10 +45,8 @@ impl Generator<'_> {
                 name: label,
                 endpoint_id: None,
                 request,
-                extract: Map::new(),
                 assertions,
-                timeout_ms: None,
-                parallel: None,
+                ..StepSpec::default()
             }],
         }
     }

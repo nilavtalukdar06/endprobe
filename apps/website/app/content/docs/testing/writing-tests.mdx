@@ -47,13 +47,15 @@ Your agent can write test cases itself and pass them to `save_test_suite` or `ad
 
 ## Step fields
 
-| Field        | Purpose                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------ |
-| `request`    | Method, URL, headers, query parameters and body. The URL is relative to the API's base URL |
-| `extract`    | [Values to keep](/docs/concepts/variables#take-values-from-a-response) for later steps     |
-| `assertions` | [Checks](/docs/testing/assertions) on the response                                         |
-| `parallel`   | Send the request [several times at once](#send-a-request-several-times-at-once)            |
-| `timeout_ms` | How long to wait for the response. The default is 30 seconds                               |
+| Field               | Purpose                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request`           | Method, URL, headers, query parameters and body. The URL is relative to the API's base URL                                                  |
+| `extract`           | [Values to keep](/docs/concepts/variables#take-values-from-a-response) for later steps                                                      |
+| `assertions`        | [Checks](/docs/testing/assertions) on the response                                                                                          |
+| `parallel`          | Send the request [several times at once](#send-a-request-several-times-at-once)                                                             |
+| `retry_for_seconds` | Send the request [until it passes](#wait-for-work-in-the-background)                                                                        |
+| `receive`           | Wait for an [email](/docs/testing/emails) or a [webhook](/docs/testing/webhooks#wait-for-a-webhook-in-a-test) in place of sending a request |
+| `timeout_ms`        | How long to wait for the response. The default is 30 seconds                                                                                |
 
 A `request` can also have `auth_as`, to [use another account](/docs/concepts/authentication#several-accounts), or `use_auth: false`.
 
@@ -79,6 +81,23 @@ Steps run in order. When one fails, the rest of the case is skipped.
 ```
 
 `succeeded` and `statuses` are about all responses together. Any other assertion has to hold for each of them.
+
+## Wait for work in the background
+
+If the API finishes something later, such as an export, `retry_for_seconds` sends the request again until its assertions pass, for at most 300 seconds:
+
+```json title="Step"
+{
+  "name": "The export is ready",
+  "request": { "method": "GET", "url": "/exports/{{export_id}}" },
+  "assertions": [
+    { "field": "body.state", "operator": "equals", "expected": "done" }
+  ],
+  "retry_for_seconds": 60
+}
+```
+
+Only the last response is kept, with the number of `tries`.
 
 ## Upload files
 

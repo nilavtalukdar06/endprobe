@@ -24,7 +24,7 @@ What to test, if given: $ARGUMENTS
    - Fields taken from the body that the caller should not set, such as a role, an owner, a price or a status.
    - What changes elsewhere: read it back with another request in place of trusting the reply.
    Take the expected result from what the feature is for, not from what the code does. If the two differ, that is a finding.
-6. Use `{{$email}}`, `{{$unique}}` or `{{$uuid}}` for values that must be unique. Provide every variable in `requires_variables`: from a setup case that creates the record, or with `set_request_variables`. Add cleanup cases for what the tests create.
+6. Use `{{$email}}`, `{{$unique}}` or `{{$uuid}}` for values that must be unique. Provide every variable in `requires_variables`: from a setup case that creates the record, or with `set_request_variables`. Add cleanup cases for what the tests create. Do not write helper scripts: for a code or link sent by email use a step with `receive`, for background work `retry_for_seconds`, and for a second account `auth_as`.
 7. Say which environment will be used, and get the user's agreement if it is not a local or test server. Tests create and delete records, so ask whether its database can be thrown away if you do not know. Pass `allow_protected` only if the user agreed. Then `run_test_suite`. Its `spec_problems` list responses that differ from the document.
 8. Run `fuzz_endpoint` on endpoints that take a body or parameters, and save what it finds with its `batch_id`.
 9. If something fails, call `analyze_failure`. Fix mistakes in the tests with `update_test_case` and use `rerun_failed_tests`. Leave tests that found a real bug failing.

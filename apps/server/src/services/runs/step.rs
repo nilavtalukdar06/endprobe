@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use chrono::{DateTime, Utc};
 use reqwest::Client;
 use rusqlite::params;
 use serde_json::{Map, Value, json};
@@ -11,21 +12,28 @@ use super::runner::Target;
 use crate::compat::{condense, shorten, text};
 use crate::db::{self, first};
 use crate::error::{Error, Result};
-use crate::models::{AsJson, Assertion, Id, StepStatus};
-use crate::schemas::RequestSpec;
+use crate::models::{AsJson, Assertion, Id, ReceivedRequest, StepStatus, Time, Webhook};
+use crate::schemas::{ReceiveSpec, RequestSpec};
 use crate::services::checks::contract::Contract;
 use crate::services::execution::extraction::{
-    extract_value, is_sensitive_name, plain_text, walk_path,
+    extract_value, extract_with, is_sensitive_name, plain_text, walk_path,
 };
 use crate::services::execution::prepare::{PreparedRequest, RequestOptions, prepare_request};
 use crate::services::execution::redaction::{MASK, Redactor, mask_headers};
 use crate::services::execution::send::{Outcome, Sending, SharedToken, TIMEOUT, send_at_once};
-use crate::services::execution::templating::{substitute, substitute_expected};
+use crate::services::execution::templating::{
+    STARTED, TAKEN, substitute, substitute_expected, substitute_text,
+};
 use crate::services::execution::websocket::Timing;
 use crate::services::execution::{Secrets, Variables};
-use crate::tool_error;
+use crate::services::received::{self, Owner, Payload};
+use crate::services::{emails, listener};
+use crate::{bail, tool_error};
 
 const COOKIE: &str = "$cookie:";
+const FIRST_PAUSE: Duration = Duration::from_millis(250);
+const LONGEST_PAUSE: Duration = Duration::from_secs(2);
+const POLL: Duration = Duration::from_millis(200);
 const MAX_STORED_BODY: usize = 20_000;
 const MAX_STORED_VALUE: usize = 1_000;
 const MAX_EXPLAINED_VALUE: usize = 100;
@@ -85,12 +93,33 @@ fn prepare(target: &Target, step: &PlannedStep, variables: &Variables) -> Result
 pub struct Shared<'a> {
     pub client: Option<&'a Client>,
     pub token: Option<&'a SharedToken>,
+    pub is_stopped: Option<&'a dyn Fn() -> bool>,
+}
+
+impl Shared<'_> {
+    fn is_stopped(&self) -> bool {
+        self.is_stopped.is_some_and(|is_stopped| is_stopped())
+    }
 }
 
 pub struct Attempt<'a> {
     pub passed: bool,
     error: Option<String>,
     exchange: Option<Exchange<'a>>,
+    message: Option<Message<'a>>,
+    tries: usize,
+}
+
+impl<'a> Attempt<'a> {
+    fn unsent(error: String) -> Attempt<'a> {
+        Attempt {
+            passed: false,
+            error: Some(error),
+            exchange: None,
+            message: None,
+            tries: 1,
+        }
+    }
 }
 
 impl Attempt<'_> {
@@ -191,18 +220,20 @@ pub fn run_step(
     step: &PlannedStep,
     variables: &mut Variables,
     contract: Option<&Contract>,
+    is_stopped: &dyn Fn() -> bool,
 ) -> Result<bool> {
-    let Attempt {
-        passed,
-        error,
-        exchange,
-    } = attempt(target, step, variables, &Shared::default())?;
+    let shared = Shared {
+        is_stopped: Some(is_stopped),
+        ..Shared::default()
+    };
+    let done = attempt(target, step, variables, &shared)?;
+    let passed = done.passed;
     let status = if passed {
         StepStatus::Passed
     } else {
         StepStatus::Failed
     };
-    record(target, case_id, step, status, error, exchange, contract)?;
+    record(target, case_id, step, status, done, contract)?;
     Ok(passed)
 }
 
@@ -212,14 +243,193 @@ pub fn attempt<'a>(
     variables: &mut Variables,
     shared: &Shared<'_>,
 ) -> Result<Attempt<'a>> {
+    if let Some(receive) = &step.options.receive {
+        return wait_for(receive, step, variables, shared);
+    }
+    let retry_for = step.options.retry_for_seconds.unwrap_or(0);
+    let deadline = Instant::now() + Duration::from_secs(retry_for.into());
+    let mut pause = FIRST_PAUSE;
+    let mut tries = 1;
+    loop {
+        let mut done = send_once(target, step, variables, shared)?;
+        done.tries = tries;
+        let left = deadline.saturating_duration_since(Instant::now());
+        if done.passed || !done.was_sent() || left.is_zero() || shared.is_stopped() {
+            return Ok(done);
+        }
+        std::thread::sleep(pause.min(left));
+        pause = (pause * 2).min(LONGEST_PAUSE);
+        tries += 1;
+    }
+}
+
+fn wait_for<'a>(
+    receive: &ReceiveSpec,
+    step: &'a PlannedStep,
+    variables: &mut Variables,
+    shared: &Shared<'_>,
+) -> Result<Attempt<'a>> {
+    let name = |given: &Option<String>| match given {
+        Some(given) => substitute_text(given, variables).map(Some),
+        None => Ok(None),
+    };
+    let names = name(&receive.email_to).and_then(|to| Ok((to, name(&receive.webhook)?)));
+    let (to, webhook) = match names {
+        Ok(names) => names,
+        Err(Error::Tool(message)) => return Ok(Attempt::unsent(message)),
+        Err(error) => return Err(error),
+    };
+    let known = db::read(|db| {
+        let serving = listener::status(db)?;
+        if let (false, Some(command)) = (serving.running, serving.start_command) {
+            bail!("Nothing receives emails and webhooks; start it with: {command}");
+        }
+        let Some(webhook) = &webhook else {
+            return match listener::smtp_address(db)? {
+                Some(address) => Ok((Owner::Emails, address)),
+                None => bail!("The running listener does not receive emails"),
+            };
+        };
+        let found: Option<Webhook> = first(db, "WHERE name = ?", [webhook])?;
+        match found {
+            Some(found) => Ok((Owner::Webhook(found.id), String::new())),
+            None => bail!("There is no webhook named '{webhook}'; add it with create_webhook"),
+        }
+    });
+    let (owner, smtp) = match known {
+        Ok(known) => known,
+        Err(Error::Tool(message)) => return Ok(Attempt::unsent(message)),
+        Err(error) => return Err(error),
+    };
+
+    let started = variables.get(STARTED).and_then(|text| text.parse().ok());
+    let started = started.and_then(DateTime::from_timestamp_millis);
+    let started = Time(started.unwrap_or_else(Utc::now).naive_utc());
+    let timeout = step_timeout(step);
+    let deadline = Instant::now() + timeout;
+    let mut looked_at = 0;
+    let mut newest: Option<Message<'a>> = None;
+    loop {
+        let found = db::read(|db| received::since(db, owner, started))?;
+        for request in found.iter().skip(looked_at) {
+            let payload = received::load(request)?;
+            let is_taken = variables.contains_key(&format!("{TAKEN}{}", request.id));
+            if is_taken || to.as_ref().is_some_and(|to| !emails::is_to(&payload, to)) {
+                continue;
+            }
+            let message = Message::judge(request, payload, step, variables)?;
+            if message
+                .verdicts
+                .iter()
+                .all(|(_, judged)| judged.verdict.passed)
+            {
+                variables.insert(format!("{TAKEN}{}", request.id), String::new());
+                return message.extract(step, variables);
+            }
+            newest = Some(message);
+        }
+        looked_at = found.len();
+        if Instant::now() >= deadline || shared.is_stopped() {
+            break;
+        }
+        std::thread::sleep(POLL);
+    }
+    let seconds = timeout.as_secs_f64();
+    let error = match (&newest, to, webhook) {
+        (Some(_), ..) => format!("Something arrived within {seconds} seconds, but did not match"),
+        (None, Some(to), _) => format!(
+            "No email to {to} arrived within {seconds} seconds. Check that the API sends its \
+             emails to {smtp}, without encryption"
+        ),
+        (None, _, webhook) => format!(
+            "The webhook '{}' received nothing within {seconds} seconds",
+            webhook.unwrap_or_default()
+        ),
+    };
+    Ok(Attempt {
+        message: newest,
+        ..Attempt::unsent(error)
+    })
+}
+
+struct Message<'a> {
+    request: ReceivedRequest,
+    payload: Payload,
+    verdicts: Vec<(&'a Assertion, Judged)>,
+    secrets: Secrets,
+}
+
+impl<'a> Message<'a> {
+    fn judge(
+        request: &ReceivedRequest,
+        payload: Payload,
+        step: &'a PlannedStep,
+        variables: &Variables,
+    ) -> Result<Message<'a>> {
+        let mut verdicts = Vec::new();
+        for assertion in &step.assertions {
+            let found = received::field(request, &payload, &assertion.field);
+            let actual = found.as_ref().ok().cloned().flatten().unwrap_or_default();
+            let expected = substitute_expected(&assertion.expected_value, variables, &actual)?;
+            let judged = Judged {
+                verdict: judge(assertion.operator, &expected, found),
+                expected,
+                reply: None,
+            };
+            verdicts.push((assertion, judged));
+        }
+        let mut secrets = Secrets::new();
+        sensitive_values(&payload.parsed_body(), &mut secrets);
+        let sensitive = variables.iter().filter(|(name, _)| is_sensitive_name(name));
+        secrets.extend(sensitive.map(|(_, value)| value.clone()));
+        Ok(Message {
+            request: request.clone(),
+            payload,
+            verdicts,
+            secrets,
+        })
+    }
+
+    fn extract(mut self, step: &PlannedStep, variables: &mut Variables) -> Result<Attempt<'a>> {
+        let mut problems = Vec::new();
+        for (name, expression) in &step.extract {
+            let expression = text(expression);
+            let found = extract_with(&expression, &|path| {
+                let value = received::field(&self.request, &self.payload, path)?;
+                value.ok_or_else(|| tool_error!("nothing at {path}"))
+            });
+            match found {
+                Ok(value) => {
+                    if is_sensitive_name(name) {
+                        self.secrets.insert(value.clone());
+                    }
+                    variables.insert(name.clone(), value);
+                }
+                Err(error) => {
+                    problems.push(format!("could not extract {name} ({expression}): {error}"));
+                }
+            }
+        }
+        Ok(Attempt {
+            passed: problems.is_empty(),
+            error: (!problems.is_empty()).then(|| problems.join("; ")),
+            exchange: None,
+            message: Some(self),
+            tries: 1,
+        })
+    }
+}
+
+fn send_once<'a>(
+    target: &Target,
+    step: &'a PlannedStep,
+    variables: &mut Variables,
+    shared: &Shared<'_>,
+) -> Result<Attempt<'a>> {
     let mut prepared = match prepare(target, step, variables) {
         Ok(prepared) => prepared,
         Err(Error::Tool(message)) => {
-            return Ok(Attempt {
-                passed: false,
-                error: Some(message),
-                exchange: None,
-            });
+            return Ok(Attempt::unsent(message));
         }
         Err(error) => return Err(error),
     };
@@ -230,11 +440,10 @@ pub fn attempt<'a>(
     let known = variables.clone();
     for assertion in &step.assertions {
         if let Err(error) = substitute(&assertion.expected_value, &known) {
-            return Ok(Attempt {
-                passed: false,
-                error: Some(format!("Assertion on {}: {error}", assertion.field)),
-                exchange: None,
-            });
+            return Ok(Attempt::unsent(format!(
+                "Assertion on {}: {error}",
+                assertion.field
+            )));
         }
     }
 
@@ -266,7 +475,7 @@ pub fn attempt<'a>(
         token: shared.token,
         ..Sending::default()
     };
-    let mut outcomes = send_at_once(&mut prepared, &sending, step.parallel);
+    let mut outcomes = send_at_once(&mut prepared, &sending, step.options.parallel.unwrap_or(1));
     let statuses: Vec<_> = outcomes.iter().map(|outcome| outcome.status_code).collect();
 
     let mut problems = Vec::new();
@@ -350,6 +559,8 @@ pub fn attempt<'a>(
             verdicts,
             statuses,
         }),
+        message: None,
+        tries: 1,
     })
 }
 
@@ -419,16 +630,8 @@ fn judge_all(
 }
 
 pub fn record_skipped(target: &Target, case_id: Id, step: &PlannedStep) -> Result<()> {
-    let error = "an earlier step failed".to_string();
-    record(
-        target,
-        case_id,
-        step,
-        StepStatus::Skipped,
-        Some(error),
-        None,
-        None,
-    )
+    let skipped = Attempt::unsent("an earlier step failed".into());
+    record(target, case_id, step, StepStatus::Skipped, skipped, None)
 }
 
 struct Exchange<'a> {
@@ -452,15 +655,24 @@ fn record(
     case_id: Id,
     step: &PlannedStep,
     status: StepStatus,
-    error: Option<String>,
-    exchange: Option<Exchange<'_>>,
+    done: Attempt<'_>,
     contract: Option<&Contract>,
 ) -> Result<()> {
+    let Attempt {
+        error,
+        exchange,
+        message,
+        tries,
+        ..
+    } = done;
     let mut secrets = Secrets::new();
     let mut body = Value::Null;
     if let Some(exchange) = &exchange {
         body = parse_body(&exchange.outcome.response.body);
         secrets = exchange.secrets();
+    }
+    if let Some(message) = &message {
+        secrets = message.secrets.clone();
     }
     let redactor = Redactor::new(&secrets);
 
@@ -495,6 +707,9 @@ fn record(
         if statuses.len() > 1 {
             response_data["statuses"] = json!(statuses);
         }
+        if tries > 1 {
+            response_data["tries"] = json!(tries);
+        }
         if let (Some(contract), None) = (contract, &prepared.websocket) {
             let show = |text: &str| redactor.text(text);
             let found = contract.problems(&prepared.method, &prepared.url, outcome, &show);
@@ -502,6 +717,15 @@ fn record(
                 spec_problems = found.into();
             }
         }
+    }
+    if let Some(message) = &message {
+        let shown = received::describe(&message.request)?;
+        request_data = json!({"method": "RECEIVE", "url": message.request.path});
+        response_data = json!({
+            "headers": redactor.value(&shown.headers),
+            "query": redactor.value(&shown.query),
+            "body": redactor.value(&shown.body),
+        });
     }
     let status_code = exchange
         .as_ref()
@@ -531,7 +755,9 @@ fn record(
                 AsJson(&spec_problems),
             ],
         )?;
-        for (assertion, judged) in exchange.iter().flat_map(|exchange| &exchange.verdicts) {
+        let sent = exchange.iter().flat_map(|exchange| &exchange.verdicts);
+        let received = message.iter().flat_map(|message| &message.verdicts);
+        for (assertion, judged) in sent.chain(received) {
             let verdict = &judged.verdict;
             let status = if verdict.passed {
                 StepStatus::Passed

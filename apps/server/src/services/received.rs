@@ -13,9 +13,10 @@ use crate::error::Result;
 use crate::models::{Id, ReceivedRequest, Time};
 use crate::schemas::{ReceivedDetail, ReceivedItem};
 use crate::security::{decrypt_value, encrypt_value};
+use crate::services::execution::extraction::{split_root, walk_path};
 use crate::services::execution::redaction::{MASK, mask_headers};
 use crate::services::listener::Incoming;
-use crate::tool_error;
+use crate::{bail, tool_error};
 
 const KEPT: i64 = 200;
 const MAX_SHOWN_BODY: usize = 20_000;
@@ -28,16 +29,20 @@ static SECRET_FIELD: LazyLock<Regex> = LazyLock::new(|| {
 pub enum Owner {
     Mock(Id),
     Webhook(Id),
+    Emails,
 }
 
 impl Owner {
-    fn column(self) -> (&'static str, Id) {
+    fn columns(self) -> (Option<Id>, Option<Id>) {
         match self {
-            Owner::Mock(id) => ("mock_server_id", id),
-            Owner::Webhook(id) => ("webhook_id", id),
+            Owner::Mock(id) => (Some(id), None),
+            Owner::Webhook(id) => (None, Some(id)),
+            Owner::Emails => (None, None),
         }
     }
 }
+
+const OWNED: &str = "mock_server_id IS ?1 AND webhook_id IS ?2";
 
 #[derive(Serialize, Deserialize)]
 pub struct Payload {
@@ -48,6 +53,15 @@ pub struct Payload {
 }
 
 impl Payload {
+    pub fn new(query: String, headers: Vec<(String, String)>, body: &[u8]) -> Payload {
+        Payload {
+            query,
+            headers,
+            body: STANDARD.encode(body),
+            problems: Vec::new(),
+        }
+    }
+
     pub fn body(&self) -> Vec<u8> {
         STANDARD.decode(&self.body).unwrap_or_default()
     }
@@ -130,39 +144,66 @@ pub fn store(
     status: u16,
     problems: Vec<String>,
 ) -> Result<()> {
-    let (column, owner) = owner.column();
-    let payload = Payload {
-        query: incoming.query.clone(),
-        headers: incoming.headers.clone(),
-        body: STANDARD.encode(&incoming.body),
-        problems,
-    };
+    let headers = incoming.headers.clone();
+    let mut payload = Payload::new(incoming.query.clone(), headers, &incoming.body);
+    payload.problems = problems;
+    keep(db, owner, &incoming.method, path, status, &payload)
+}
+
+pub fn keep(
+    db: &Connection,
+    owner: Owner,
+    method: &str,
+    path: &str,
+    status: u16,
+    payload: &Payload,
+) -> Result<()> {
+    let (mock, webhook) = owner.columns();
     db.execute(
-        &format!(
-            "INSERT INTO received_requests
-             (id, {column}, method, path, status_code, payload_encrypted, received_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)"
-        ),
+        "INSERT INTO received_requests
+         (id, mock_server_id, webhook_id, method, path, status_code, payload_encrypted,
+          received_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         params![
             Id::new(),
-            owner,
-            incoming.method,
+            mock,
+            webhook,
+            method,
             path,
             status,
-            encrypt_value(&serde_json::to_string(&payload)?)?,
+            encrypt_value(&serde_json::to_string(payload)?)?,
             Time::now(),
         ],
     )?;
     db.execute(
         &format!(
-            "DELETE FROM received_requests WHERE {column} = ?1 AND rowid <= (
-                SELECT rowid FROM received_requests WHERE {column} = ?1
-                ORDER BY rowid DESC LIMIT 1 OFFSET ?2
+            "DELETE FROM received_requests WHERE {OWNED} AND rowid <= (
+                SELECT rowid FROM received_requests WHERE {OWNED}
+                ORDER BY rowid DESC LIMIT 1 OFFSET ?3
              )"
         ),
-        params![owner, KEPT],
+        params![mock, webhook, KEPT],
     )?;
     Ok(())
+}
+
+pub fn field(request: &ReceivedRequest, payload: &Payload, field: &str) -> Result<Option<Value>> {
+    let roots = ["method", "path", "query", "headers", "body"];
+    let Some((source, path)) = split_root(field, &roots) else {
+        bail!("field must start with method, path, query, headers or body");
+    };
+    let mut path = path.to_string();
+    let node: Value = match source {
+        "method" => request.method.clone().into(),
+        "path" => request.path.clone().into(),
+        "query" => payload.query_map().into(),
+        "headers" => {
+            path = path.to_lowercase();
+            payload.header_map().into()
+        }
+        _ => payload.parsed_body(),
+    };
+    Ok(walk_path(&node, &path).ok().cloned())
 }
 
 pub fn load(request: &ReceivedRequest) -> Result<Payload> {
@@ -175,17 +216,17 @@ pub fn get(db: &Connection, id: Id) -> Result<ReceivedRequest> {
     first(db, "WHERE id = ?", [id])?.ok_or_else(|| {
         tool_error!(
             "No received request with id {id}; list_received_requests shows the IDs. Only the \
-             newest {KEPT} of each mock and webhook are kept"
+             newest {KEPT} of each mock and webhook, and {KEPT} emails, are kept"
         )
     })
 }
 
 pub fn since(db: &Connection, owner: Owner, start: Time) -> Result<Vec<ReceivedRequest>> {
-    let (column, owner) = owner.column();
+    let (mock, webhook) = owner.columns();
     select(
         db,
-        &format!("WHERE {column} = ? AND received_at >= ? ORDER BY rowid"),
-        params![owner, start],
+        &format!("WHERE {OWNED} AND received_at >= ?3 ORDER BY rowid"),
+        params![mock, webhook, start],
     )
 }
 
@@ -201,11 +242,11 @@ fn item(request: &ReceivedRequest, payload: &Payload) -> ReceivedItem {
 }
 
 pub fn list(db: &Connection, owner: Owner, limit: i64) -> Result<Vec<ReceivedItem>> {
-    let (column, owner) = owner.column();
+    let (mock, webhook) = owner.columns();
     let found: Vec<ReceivedRequest> = select(
         db,
-        &format!("WHERE {column} = ? ORDER BY rowid DESC LIMIT ?"),
-        params![owner, limit],
+        &format!("WHERE {OWNED} ORDER BY rowid DESC LIMIT ?3"),
+        params![mock, webhook, limit],
     )?;
     let items = found
         .iter()

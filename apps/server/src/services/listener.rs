@@ -18,10 +18,11 @@ use crate::db::{self, first};
 use crate::error::{Error, Result};
 use crate::models::{Listener, Time};
 use crate::schemas::Serving;
-use crate::services::{mocks, webhooks};
+use crate::services::{emails, mocks, webhooks};
 use crate::settings::setting;
 
 const DEFAULT_ADDRESS: &str = "127.0.0.1:4010";
+const DEFAULT_SMTP_ADDRESS: &str = "127.0.0.1:1025";
 const DEFAULT_URL: &str = "http://localhost:4010";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_BODY_BYTES: usize = 1024 * 1024;
@@ -98,14 +99,19 @@ async fn listen() -> Result<()> {
     let port = listener.local_addr()?.port();
     let url = text("ENDPROBE_PUBLIC_URL").unwrap_or_else(|| format!("http://localhost:{port}"));
     let url = url.trim_end_matches('/').to_string();
-    beat(&url)?;
+    let smtp_port = receive_emails(text("ENDPROBE_SMTP_LISTEN")).await?;
+    beat(&url, smtp_port)?;
     println!("Endprobe {VERSION} is serving mocks and webhooks at {url}");
+    if let Some(port) = smtp_port {
+        println!("It receives emails by SMTP on port {port}");
+    }
 
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(BEAT).await;
             let url = url.clone();
-            if let Ok(Err(error)) = tokio::task::spawn_blocking(move || beat(&url)).await {
+            if let Ok(Err(error)) = tokio::task::spawn_blocking(move || beat(&url, smtp_port)).await
+            {
                 eprintln!("The listener's state could not be saved: {error}");
             }
         }
@@ -127,6 +133,30 @@ async fn listen() -> Result<()> {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
         }
+    }
+}
+
+async fn receive_emails(address: Option<String>) -> Result<Option<u16>> {
+    if address.as_deref() == Some("off") {
+        return Ok(None);
+    }
+    let wanted = address.as_deref().unwrap_or(DEFAULT_SMTP_ADDRESS);
+    match TcpListener::bind(wanted).await {
+        Ok(listener) => {
+            let port = listener.local_addr()?.port();
+            tokio::spawn(emails::listen(listener));
+            Ok(Some(port))
+        }
+        Err(error) if address.is_none() => {
+            eprintln!(
+                "Emails are not received, because {wanted} cannot be used: {error}. Set \
+                 ENDPROBE_SMTP_LISTEN to another address"
+            );
+            Ok(None)
+        }
+        Err(error) => Err(Error::Internal(format!(
+            "cannot listen on {wanted}: {error}"
+        ))),
     }
 }
 
@@ -207,11 +237,12 @@ fn route(incoming: &Incoming) -> Answer {
     })
 }
 
-fn beat(url: &str) -> Result<()> {
+fn beat(url: &str, smtp_port: Option<u16>) -> Result<()> {
     db::write(|db| {
         db.execute(
-            "INSERT OR REPLACE INTO listeners (id, url, version, seen_at) VALUES (1, ?, ?, ?)",
-            params![url, VERSION, Time::now()],
+            "INSERT OR REPLACE INTO listeners (id, url, version, seen_at, smtp_port)
+             VALUES (1, ?, ?, ?, ?)",
+            params![url, VERSION, Time::now(), smtp_port],
         )?;
         Ok(())
     })
@@ -220,6 +251,12 @@ fn beat(url: &str) -> Result<()> {
 pub fn base_url(db: &Connection) -> Result<String> {
     let known: Option<Listener> = first(db, "WHERE id = 1", [])?;
     Ok(known.map_or_else(|| DEFAULT_URL.into(), |listener| listener.url))
+}
+
+pub fn smtp_address(db: &Connection) -> Result<Option<String>> {
+    let known: Option<Listener> = first(db, "WHERE id = 1", [])?;
+    let port = known.and_then(|listener| listener.smtp_port);
+    Ok(port.map(|port| format!("localhost:{port}")))
 }
 
 pub fn in_container() -> bool {
@@ -237,7 +274,7 @@ fn start_command() -> String {
     };
     format!(
         "docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4010 \
-         -v endprobe-data:/data {key}nilavtalukdar1/endprobe serve"
+         -p 127.0.0.1:1025:1025 -v endprobe-data:/data {key}nilavtalukdar1/endprobe serve"
     )
 }
 
