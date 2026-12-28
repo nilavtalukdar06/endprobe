@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 
 use super::apis::get_api;
+use super::execution::websocket;
 use super::generation::drafts::required_variables;
 use super::validation::require_name;
 use crate::compat::{dumps, quoted};
@@ -88,6 +89,12 @@ fn set_steps(db: &Connection, case_id: Id, specs: &[StepSpec]) -> Result<()> {
         db.execute("DELETE FROM test_steps WHERE id = ?", [step.id])?;
     }
 
+    for spec in specs {
+        if let Some(script) = &spec.request.websocket {
+            websocket::check(script, &spec.request.method, &spec.request.body)
+                .map_err(|error| tool_error!("Step {}: {error}", quoted(&spec.name)))?;
+        }
+    }
     for (number, spec) in specs.iter().enumerate() {
         let step_id = match steps.get(number) {
             Some(step) => step.id,

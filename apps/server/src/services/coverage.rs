@@ -63,7 +63,11 @@ pub fn test_coverage(db: &Connection, api_id: Id) -> Result<CoverageReport> {
             match match_operation(operations.clone(), &method, &paths) {
                 Some(operation) => drop(labels.insert(operation.label())),
                 None => {
-                    let label = format!("{method} {written}");
+                    let kind = match step.request_config["websocket"].is_null() {
+                        true => method.as_str(),
+                        false => "WEBSOCKET",
+                    };
+                    let label = format!("{kind} {written}");
                     if !unknown.contains(&label) {
                         unknown.push(label);
                     }

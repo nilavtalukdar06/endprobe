@@ -3,36 +3,37 @@ title: Changelog
 description: What changed, newest first
 ---
 
-## 0.3.0
-
-- **Mock servers:** [stand in for an API](/docs/testing/mock-servers) from its OpenAPI document. They remember records, refuse wrong requests, and return errors and slow responses on request
-- **Webhooks:** [receive, check and replay them](/docs/testing/webhooks) on your computer
-- **`endprobe serve`:** a second container that answers for both. You need it only for these features
-- **Two commands:** `/endprobe:mock` and `/endprobe:webhooks`
-
-The database is upgraded when the server starts, after a copy is made. Update every client that shares the data, because version 0.2.0 cannot open it afterwards.
-
-## 0.2.0
-
-- **One name:** the server, plugin, program and data volume are now called `endprobe`, not `api-testing` or `api-testing-mcp`. [Copy your data](/docs/installation#moving-from-api-testing) when you update. The old settings variables still work
-- **Commands and skills:** [seven commands](/docs/integrations/commands), such as `/endprobe:test`, and an agent that runs a whole test session
-- **More integrations:** an extension for [Gemini CLI](/docs/integrations/gemini-cli), settings for [Claude Desktop](/docs/integrations/claude-desktop), and install links for [Cursor](/docs/integrations/cursor) and [VS Code](/docs/integrations/vs-code)
-- **No clone needed:** the plugins install from GitHub, and download the Docker image when it is first used
-- **Prompts and resources:** the server offers both to [every client](/docs/integrations/commands#prompts)
-- **Local documents:** `discover_api` reads an OpenAPI document from a file in your project, or from its text. With Docker, [mount the project](/docs/operations/configuration#files) first
-- **File uploads:** requests and generated tests can send [multipart forms](/docs/testing/writing-tests#upload-files)
-- **GraphQL:** [read a schema](/docs/testing/graphql), send queries and generate tests
-- **Load testing:** [repeat a test case](/docs/testing/load-testing) with several users, and measure response times and errors
-
-The database is upgraded when the server starts, after a copy is made.
-
 ## 0.1.0
 
 The first version. The Docker image is on [Docker Hub](https://hub.docker.com/r/nilavtalukdar1/endprobe) for amd64 and arm64. See [Installation](/docs/installation).
 
+### Features
+
+- **WebSockets:** [test live connections](/docs/testing/websockets) with a script of messages, in single calls, saved tests and load tests
+- **GraphQL:** [read a schema](/docs/testing/graphql), send queries, generate tests and check [subscriptions](/docs/testing/graphql#subscriptions)
+- **Mock servers:** [stand in for an API](/docs/testing/mock-servers) from its OpenAPI document. They remember records, refuse wrong requests, and return errors and slow responses on request
+- **Webhooks:** [receive, check and replay them](/docs/testing/webhooks) on your computer
+- **`endprobe serve`:** a second container that answers for mock servers and webhooks. You need it only for these features
+- **Load testing:** [repeat a test case](/docs/testing/load-testing) with several users, and measure response times and errors
+- **File uploads:** requests and generated tests can send [multipart forms](/docs/testing/writing-tests#upload-files)
+- **Local documents:** `discover_api` reads an OpenAPI document from a file in your project, or from its text. With Docker, [mount the project](/docs/operations/configuration#files) first
+- **Commands and skills:** [ten commands](/docs/integrations/commands), such as `/endprobe:test`, and an agent that runs a whole test session
+- **Integrations:** plugins for [Claude Code](/docs/integrations/claude-code) and [Codex](/docs/integrations/codex), an extension for [Gemini CLI](/docs/integrations/gemini-cli), settings for [Claude Desktop](/docs/integrations/claude-desktop), and install links for [Cursor](/docs/integrations/cursor) and [VS Code](/docs/integrations/vs-code)
+- **Prompts and resources:** the server offers both to [every client](/docs/integrations/commands#prompts)
+- Discovery from OpenAPI 3.x and Swagger 2.0 documents
+- Test generation for successful calls, edge cases, security checks and workflows
+- Test runs with setup and cleanup phases
+- Failure analysis, baselines and regression detection
+- Validation against schemas, assertions and the API's own document
+- Reports in Markdown, JSON and JUnit XML, and export to Postman
+- Runs that were cut off are marked as cancelled when the server next starts
+- Tool results are checked against their published schemas in the end-to-end tests
+
+The database is upgraded when the server starts, after a copy is made.
+
 ### A name: Endprobe
 
-The project is now called Endprobe and has a new logo. The Docker image is now `nilavtalukdar1/endprobe`, and no longer needs a `docker tag` command. If you used the old image, download the new one and use its name in your MCP client's settings, or update the plugin. The data volume, the plugin and the settings variables keep their names, so your data is kept.
+The project used to be called `api-testing`, or `api-testing-mcp`. [Copy your data](/docs/installation#moving-from-api-testing) if you used it under that name. The old settings variables still work.
 
 ### A single Rust binary
 
@@ -45,15 +46,3 @@ The repository is now a monorepo, with the server in `apps/server`, this site in
 A script in `apps/api` can [index these pages](/docs/project/contributing#indexing-the-documentation) in Qdrant for semantic search.
 
 The **Ask AI** button opens a [chatbot](/docs/project/contributing#documentation-chatbot) that answers from these pages and links to its sources. It reads whole pages and can open more of them, so it can also answer broad questions.
-
-### Added
-
-- Discovery from OpenAPI 3.x and Swagger 2.0 documents
-- Test generation for successful calls, edge cases, security checks and workflows
-- Test runs with setup and cleanup phases
-- Failure analysis, baselines and regression detection
-- Validation against schemas, assertions and the API's own document
-- Reports in Markdown, JSON and JUnit XML, and export to Postman
-- Plugins for Claude Code and Codex
-- Runs that were cut off are marked as cancelled when the server next starts
-- Tool results are checked against their published schemas in the end-to-end tests

@@ -16,13 +16,14 @@ use crate::services::execution::extraction::{extract_value, is_sensitive_name};
 use crate::services::execution::prepare::{PreparedRequest, RequestOptions, prepare_request};
 use crate::services::execution::redaction::{MASK, Redactor, mask_headers};
 use crate::services::execution::send::{Outcome, Sending, SharedToken, TIMEOUT, send_with};
+use crate::services::execution::websocket::Timing;
 use crate::services::execution::{Secrets, Variables};
 use crate::tool_error;
 
 const MAX_STORED_BODY: usize = 20_000;
 const MAX_STORED_VALUE: usize = 1_000;
 const MAX_EXPLAINED_VALUE: usize = 100;
-const SENSITIVE_FIELDS: [&str; 12] = [
+const SENSITIVE_FIELDS: [&str; 13] = [
     "access_token",
     "accesstoken",
     "refresh_token",
@@ -35,6 +36,7 @@ const SENSITIVE_FIELDS: [&str; 12] = [
     "client_secret",
     "api_key",
     "apikey",
+    "authorization",
 ];
 
 fn sensitive_values(node: &Value, found: &mut Secrets) {
@@ -92,6 +94,10 @@ impl Attempt<'_> {
 
     pub fn status_code(&self) -> Option<i64> {
         self.exchange.as_ref()?.outcome.status_code
+    }
+
+    pub fn take_timing(&mut self) -> Option<Timing> {
+        self.exchange.as_mut()?.outcome.conversation.take()
     }
 
     pub fn latency_ms(&self) -> Option<f64> {
@@ -209,6 +215,16 @@ pub fn attempt<'a>(
             problems.push(format!(
                 "HTTP {status} (a step without assertions expects a status below 400)"
             ));
+        } else if let (Some(_), None, Some(status)) = (
+            &prepared.websocket,
+            &outcome.conversation,
+            outcome.status_code,
+        ) && !step
+            .assertions
+            .iter()
+            .any(|assertion| assertion.field == "status")
+        {
+            problems.push(format!("HTTP {status}, so no WebSocket was opened"));
         }
     }
 

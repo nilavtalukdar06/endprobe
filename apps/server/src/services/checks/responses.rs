@@ -66,6 +66,7 @@ pub fn load_response(db: &Connection, execution_id: Id) -> Result<StoredResponse
     Ok(StoredResponse {
         status_code,
         outcome: Outcome {
+            conversation: None,
             latency_ms: None,
             status_code: Some(status_code),
             response: payload.response,

@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::ExecutionResult;
+use super::{ExecutionResult, RequestTemplate};
 use crate::models::Id;
 
 #[derive(Serialize, JsonSchema)]
@@ -29,14 +29,16 @@ pub struct GraphqlArgument {
 
 #[derive(Serialize, JsonSchema)]
 pub struct GraphqlOperation {
-    #[schemars(description = "query or mutation")]
+    #[schemars(description = "query, mutation or subscription")]
     pub kind: String,
     pub name: String,
     pub description: Option<String>,
     pub deprecated: bool,
     pub arguments: Vec<GraphqlArgument>,
     pub return_type: String,
-    #[schemars(description = "A query with the required arguments, for execute_graphql.")]
+    #[schemars(
+        description = "A query with the required arguments, for execute_graphql, or execute_graphql_subscription."
+    )]
     pub example_query: String,
     pub example_variables: Value,
 }
@@ -55,6 +57,19 @@ pub struct GraphqlResult {
     pub succeeded: bool,
     #[schemars(description = "GraphQL errors, which often arrive with HTTP status 200.")]
     pub graphql_errors: Vec<String>,
+    #[serde(flatten)]
+    pub result: ExecutionResult,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct GraphqlSubscriptionResult {
+    #[schemars(description = "True when every event asked for came without GraphQL errors.")]
+    pub succeeded: bool,
+    pub graphql_errors: Vec<String>,
+    #[schemars(description = "The payload of each event, with its data and errors.")]
+    pub events: Vec<Value>,
+    #[schemars(description = "The same subscription as the request of a test step, to save.")]
+    pub test_request: RequestTemplate,
     #[serde(flatten)]
     pub result: ExecutionResult,
 }

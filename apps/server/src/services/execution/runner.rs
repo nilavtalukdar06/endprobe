@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use super::prepare::{PreparedRequest, RequestOptions, prepare_request};
 use super::records::{describe_execution, record_execution};
@@ -24,8 +25,12 @@ fn record(
 }
 
 pub fn run_request(spec: &RequestSpec) -> Result<ExecutionResult> {
+    run_within(spec, TIMEOUT)
+}
+
+pub fn run_within(spec: &RequestSpec, timeout: Duration) -> Result<ExecutionResult> {
     let mut prepared = db::read(|db| prepare_request(db, spec, RequestOptions::default()))?;
-    let outcome = send_request(&mut prepared, TIMEOUT);
+    let outcome = send_request(&mut prepared, timeout);
     record(&prepared, &outcome, BODY_LIMIT)
 }
 

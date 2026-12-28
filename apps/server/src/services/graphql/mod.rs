@@ -1,7 +1,9 @@
 mod generate;
 mod schema;
+mod subscribe;
 
 pub use generate::generate_tests;
+pub use subscribe::{Subscription, subscribe};
 
 use rusqlite::{Connection, params};
 use serde_json::{Map, Value, json};
@@ -49,6 +51,7 @@ fn clean_path(path: &str) -> String {
 
 fn request(api_id: Id, path: &str, body: Value, headers: Option<Strings>) -> RequestSpec {
     RequestSpec {
+        websocket: None,
         method: "POST".into(),
         url: path.into(),
         headers,
@@ -143,18 +146,15 @@ pub fn store(
     )?;
     let schema = Schema::new(document);
     let count = |kind: Kind| schema.operations(kind).len();
-    let subscription_count = count(Kind::Subscription);
-    let notes = (subscription_count > 0)
-        .then(|| "Subscriptions are not supported, so they are not listed or tested".to_string());
     Ok(GraphqlDiscovery {
         api_id,
         path: path.to_string(),
         query_count: count(Kind::Query),
         mutation_count: count(Kind::Mutation),
-        subscription_count,
+        subscription_count: count(Kind::Subscription),
         type_count: schema.type_count(),
         changed,
-        notes: notes.into_iter().collect(),
+        notes: Vec::new(),
     })
 }
 
@@ -233,6 +233,7 @@ pub fn list_operations(
     let schema = Schema::new(&stored.schema_document);
     let mut operations = schema.operations(Kind::Query);
     operations.extend(schema.operations(Kind::Mutation));
+    operations.extend(schema.operations(Kind::Subscription));
     if let Some(search) = search.map(str::to_lowercase) {
         operations.retain(|operation| {
             let details = description(operation.field).unwrap_or_default();
@@ -262,25 +263,34 @@ pub struct Query {
     pub use_auth: bool,
 }
 
+impl Query {
+    fn payload(&self) -> Value {
+        let mut body = json!({"query": self.query});
+        if let Some(variables) = &self.variables {
+            body["variables"] = variables.clone().into();
+        }
+        if let Some(name) = &self.operation_name {
+            body["operationName"] = name.as_str().into();
+        }
+        body
+    }
+}
+
+fn find_path(db: &Connection, api_id: Id, path: Option<&str>) -> Result<String> {
+    get_api(db, api_id)?;
+    if let Some(path) = path {
+        return Ok(clean_path(path));
+    }
+    let known: Vec<GraphqlSchema> = select(db, "WHERE api_id = ?", [api_id])?;
+    match known.len() {
+        0 => Ok(DEFAULT_PATH.to_string()),
+        _ => Ok(find_schema(db, api_id, None)?.path),
+    }
+}
+
 pub fn execute(api_id: Id, query: Query) -> Result<GraphqlResult> {
-    let path = match &query.path {
-        Some(path) => clean_path(path),
-        None => db::read(|db| {
-            get_api(db, api_id)?;
-            let known: Vec<GraphqlSchema> = select(db, "WHERE api_id = ?", [api_id])?;
-            match known.len() {
-                0 => Ok(DEFAULT_PATH.to_string()),
-                _ => Ok(find_schema(db, api_id, None)?.path),
-            }
-        })?,
-    };
-    let mut body = json!({"query": query.query});
-    if let Some(variables) = query.variables {
-        body["variables"] = variables.into();
-    }
-    if let Some(name) = query.operation_name {
-        body["operationName"] = name.into();
-    }
+    let path = db::read(|db| find_path(db, api_id, query.path.as_deref()))?;
+    let body = query.payload();
     let spec = RequestSpec {
         use_auth: query.use_auth,
         ..request(api_id, &path, body, query.headers)

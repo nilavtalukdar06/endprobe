@@ -3,16 +3,18 @@ use serde_json::{Map, Value, json};
 
 use super::find_schema;
 use super::schema::{Kind, Operation, Schema, is_required, name, type_text, without_non_null};
+use super::subscribe::{accepted, opening, refused, template};
 use crate::bail;
 use crate::compat::quoted;
 use crate::error::Result;
 use crate::models::{Id, Level, Operator, Phase, TestType};
 use crate::schemas::{
-    AssertionSpec, GeneratedTests, Params, RequestTemplate, StepSpec, TestCaseSpec,
+    AssertionSpec, GeneratedTests, Params, RequestTemplate, ScriptAction, StepSpec, TestCaseSpec,
 };
 use crate::services::generation::drafts::remember;
 
 const MAX_CASES: usize = 200;
+const QUIET_MS: u64 = 1_000;
 
 struct Generator<'a> {
     api_id: Id,
@@ -26,7 +28,7 @@ impl Generator<'_> {
         operation: &Operation<'_>,
         title: &str,
         test_type: TestType,
-        body: Value,
+        request: RequestTemplate,
         assertions: Vec<AssertionSpec>,
     ) -> TestCaseSpec {
         let label = format!("{} {}", operation.kind.as_str(), operation.name());
@@ -43,14 +45,7 @@ impl Generator<'_> {
             steps: vec![StepSpec {
                 name: label,
                 endpoint_id: None,
-                request: RequestTemplate {
-                    method: "POST".into(),
-                    url: self.path.into(),
-                    headers: Map::new(),
-                    params: Params::default(),
-                    body,
-                    use_auth: true,
-                },
+                request,
                 extract: Map::new(),
                 assertions,
                 timeout_ms: None,
@@ -58,7 +53,55 @@ impl Generator<'_> {
         }
     }
 
+    fn post(&self, body: Value) -> RequestTemplate {
+        RequestTemplate {
+            method: "POST".into(),
+            url: self.path.into(),
+            headers: Map::new(),
+            params: Params::default(),
+            body,
+            use_auth: true,
+            websocket: None,
+        }
+    }
+
+    fn subscription_cases(&self, operation: &Operation<'_>) -> Vec<TestCaseSpec> {
+        let required: Vec<_> = operation
+            .arguments()
+            .iter()
+            .filter(|argument| is_required(argument))
+            .collect();
+        let case = |title: &str, test_type: TestType, arguments: &[&Value], last: ScriptAction| {
+            let payload = json!({"query": self.schema.query(operation, arguments),
+                                 "variables": self.schema.variables(operation, arguments)});
+            let mut script = opening(None, payload);
+            script.push(last);
+            let connected = vec![AssertionSpec::new("status", Operator::Equals, 101)];
+            let request = template(self.path, script);
+            self.case(operation, title, test_type, request, connected)
+        };
+        let mut cases = vec![case(
+            "is accepted",
+            TestType::HappyPath,
+            &required,
+            accepted(QUIET_MS),
+        )];
+        for missing in &required {
+            let others: Vec<_> = required
+                .iter()
+                .filter(|argument| name(argument) != name(missing))
+                .copied()
+                .collect();
+            let title = format!("missing argument {}", name(missing));
+            cases.push(case(&title, TestType::EdgeCase, &others, refused()));
+        }
+        cases
+    }
+
     fn cases(&self, operation: &Operation<'_>) -> Vec<TestCaseSpec> {
+        if operation.kind == Kind::Subscription {
+            return self.subscription_cases(operation);
+        }
         let schema = self.schema;
         let required: Vec<_> = operation
             .arguments()
@@ -69,7 +112,7 @@ impl Generator<'_> {
             json!({"query": schema.query(operation, arguments),
                    "variables": schema.variables(operation, arguments)})
         };
-        let refused = || vec![AssertionSpec::new("body.errors", Operator::Type, "array")];
+        let errors = || vec![AssertionSpec::new("body.errors", Operator::Type, "array")];
 
         let mut succeeds = vec![
             AssertionSpec::new("status", Operator::Equals, 200),
@@ -101,7 +144,7 @@ impl Generator<'_> {
             operation,
             "valid request succeeds",
             TestType::HappyPath,
-            body(&required),
+            self.post(body(&required)),
             succeeds,
         )];
 
@@ -115,8 +158,8 @@ impl Generator<'_> {
                 operation,
                 &format!("missing argument {}", name(missing)),
                 TestType::EdgeCase,
-                body(&others),
-                refused(),
+                self.post(body(&others)),
+                errors(),
             ));
         }
         for argument in operation.arguments() {
@@ -134,7 +177,8 @@ impl Generator<'_> {
                 name(argument),
                 type_text(without_non_null(&argument["type"]))
             );
-            cases.push(self.case(operation, &title, TestType::EdgeCase, body, refused()));
+            let request = self.post(body);
+            cases.push(self.case(operation, &title, TestType::EdgeCase, request, errors()));
         }
         cases
     }
@@ -151,6 +195,7 @@ pub fn generate_tests(
     let schema = Schema::new(&stored.schema_document);
     let queries = schema.operations(Kind::Query);
     let mutations = schema.operations(Kind::Mutation);
+    let subscriptions = schema.operations(Kind::Subscription);
     let mut notes = Vec::new();
     let mut chosen = Vec::new();
     if wanted.is_empty() {
@@ -164,9 +209,15 @@ pub fn generate_tests(
                 mutations.len()
             ));
         }
+        if !subscriptions.is_empty() {
+            notes.push(format!(
+                "Left out {} subscriptions, which run over a WebSocket; name them in operations",
+                subscriptions.len()
+            ));
+        }
     } else {
         for selector in wanted {
-            let known = queries.iter().chain(&mutations);
+            let known = queries.iter().chain(&mutations).chain(&subscriptions);
             let matches = known.filter(|operation| {
                 let own = operation.name();
                 selector == own || *selector == format!("{} {own}", operation.kind.as_str())
@@ -175,7 +226,7 @@ pub fn generate_tests(
             chosen.extend(matches.copied());
             if chosen.len() == before {
                 bail!(
-                    "No query or mutation {}; list_graphql_operations shows them",
+                    "No query, mutation or subscription {}; list_graphql_operations shows them",
                     quoted(selector)
                 );
             }

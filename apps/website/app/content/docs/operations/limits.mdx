@@ -3,7 +3,8 @@ title: Limits
 description: What the server does not do
 ---
 
-- **REST and GraphQL over HTTP only.** There is no support for WebSocket, GraphQL subscriptions, gRPC or scheduled runs.
+- **REST, GraphQL and WebSocket only.** There is no support for Socket.IO, gRPC, MQTT or scheduled runs.
+- **WebSocket tests are written, not generated.** See [what is not supported](/docs/testing/websockets#what-is-not-supported).
 - **Mock servers need an OpenAPI document.** They do not stand in for GraphQL APIs, and do not filter, sort or split lists into pages.
 - **No public address.** Services on the internet need a [tunnel](/docs/testing/webhooks#services-on-the-internet) to reach a mock server or webhook.
 - **One file per document.** References from an OpenAPI document to other files are not followed.
@@ -22,6 +23,8 @@ description: What the server does not do
 | Request to a mock server or webhook                        | 1 MB                                        |
 | Requests kept for each mock server and webhook             | The newest 200                              |
 | Response body                                              | 1 MB. The rest is cut off                   |
+| WebSocket conversation                                     | 1 MB and 1,000 messages                     |
+| WebSocket script                                           | 200 actions                                 |
 | Response body stored for a test step                       | 20,000 characters                           |
 | Requests sent at the same time by `execute_batch_requests` | 10                                          |
 | Wait for one run tool call                                 | 300 seconds. The run itself can take longer |

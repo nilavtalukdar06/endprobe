@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.nilavtalukdar06/endprobe",
   "title": "Endprobe",
-  "description": "Discover, test, load test and mock REST and GraphQL APIs",
-  "version": "0.3.0",
+  "description": "Discover, test, load test and mock REST, GraphQL and WebSocket APIs",
+  "version": "0.1.0",
   "repository": {
     "url": "https://github.com/nilavtalukdar06/endprobe",
     "source": "github"
@@ -11,7 +11,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "docker.io/nilavtalukdar1/endprobe:0.3.0",
+      "identifier": "docker.io/nilavtalukdar1/endprobe:0.1.0",
       "transport": {
         "type": "stdio"
       },
