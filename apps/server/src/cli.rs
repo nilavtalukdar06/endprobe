@@ -5,7 +5,7 @@ Endprobe lets AI coding agents test backend APIs.
 
 Usage:
   endprobe                   Start the MCP server on standard input and output
-  endprobe serve             Run the mock servers and receive webhooks over HTTP
+  endprobe serve             Run the mock servers, and receive webhooks and emails
   endprobe config <client>   Show how to connect a client to this program
   endprobe --version         Show the version
   endprobe --help            Show this help
@@ -19,6 +19,7 @@ Settings (environment variables):
   ENDPROBE_SECRET_KEY   Key that encrypts stored secrets
   ENDPROBE_PROMPTS      Set to off to hide the server's prompts
   ENDPROBE_LISTEN       Address for serve. Default: 127.0.0.1:4010
+  ENDPROBE_SMTP_LISTEN  Address to receive emails at, or off. Default: 127.0.0.1:1025
   ENDPROBE_PUBLIC_URL   URL that others reach serve at, if it is a different one
 
 Documentation: https://github.com/nilavtalukdar06/endprobe";

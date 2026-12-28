@@ -6,9 +6,9 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 
 use super::apis::get_api;
+use super::execution::extraction::{check_pattern, split_root};
 use super::execution::websocket;
 use super::generation::drafts::required_variables;
-use super::runs::plan::parallel_of;
 use super::validation::require_name;
 use crate::compat::{dumps, quoted};
 use crate::db::{count, first, select};
@@ -17,13 +17,14 @@ use crate::models::{
     Api, AsJson, Assertion, Id, Level, Operator, Phase, TestCase, TestSuite, TestType,
 };
 use crate::schemas::{
-    AssertionSpec, BaselineSummary, Deleted, StepSpec, TestCaseBody, TestCaseDetails, TestCaseSpec,
-    TestCaseSummary, TestSuiteSummary,
+    AssertionSpec, BaselineSummary, Deleted, RequestTemplate, StepOptions, StepSpec, TestCaseBody,
+    TestCaseDetails, TestCaseSpec, TestCaseSummary, TestSuiteSummary,
 };
 use crate::{bail, tool_error};
 
 const MAX_LISTED: usize = 20;
 const MAX_PARALLEL: usize = 50;
+const MAX_RETRY_SECONDS: u32 = 300;
 
 pub fn get_suite(db: &Connection, suite_id: Id) -> Result<TestSuite> {
     first(db, "WHERE id = ?", [suite_id])?
@@ -90,6 +91,41 @@ fn check_endpoints<'a>(
 
 fn check_options(spec: &StepSpec) -> Result<()> {
     let name = quoted(&spec.name);
+    match (&spec.receive, spec.request.is_empty()) {
+        (None, true) => bail!("Step {name}: give it a request, or receive"),
+        (Some(_), false) => bail!("Step {name}: give it either a request or receive, not both"),
+        (Some(receive), true) => {
+            if receive.email_to.is_some() == receive.webhook.is_some() {
+                bail!("Step {name}: receive needs either email_to or webhook");
+            }
+            if spec.retry_for_seconds.is_some() || spec.parallel.is_some() {
+                bail!(
+                    "Step {name}: receive already waits, for timeout_ms; leave out \
+                     retry_for_seconds and parallel"
+                );
+            }
+            let roots = ["method", "path", "query", "headers", "body"];
+            for assertion in &spec.assertions {
+                if split_root(&assertion.field, &roots).is_none() {
+                    bail!(
+                        "Step {name}: with receive, field must start with method, path, query, \
+                         headers or body"
+                    );
+                }
+            }
+        }
+        (None, false) => {}
+    }
+    if spec
+        .retry_for_seconds
+        .is_some_and(|seconds| !(1..=MAX_RETRY_SECONDS).contains(&seconds))
+    {
+        bail!("Step {name}: retry_for_seconds must be between 1 and {MAX_RETRY_SECONDS}");
+    }
+    for expression in spec.extract.values() {
+        check_pattern(&crate::compat::text(expression))
+            .map_err(|error| tool_error!("Step {name}: {error}"))?;
+    }
     if let Some(parallel) = spec.parallel {
         if !(2..=MAX_PARALLEL).contains(&parallel) {
             bail!("Step {name}: parallel must be between 2 and {MAX_PARALLEL}");
@@ -151,7 +187,7 @@ fn set_steps(db: &Connection, case_id: Id, specs: &[StepSpec]) -> Result<()> {
                 AsJson(&json!(spec.request)),
                 AsJson(&extract),
                 spec.timeout_ms,
-                AsJson(&spec.options()),
+                AsJson(&spec.options().stored()),
                 step_id
             ],
         )?;
@@ -316,6 +352,7 @@ fn step_specs(db: &Connection, case: &TestCase) -> Result<Vec<StepSpec>> {
     let assertions = case.assertions(db)?;
     let mut steps = Vec::new();
     for step in case.steps(db)? {
+        let options = StepOptions::load(&step.options);
         steps.push(StepSpec {
             assertions: assertions
                 .iter()
@@ -336,14 +373,19 @@ fn step_specs(db: &Connection, case: &TestCase) -> Result<Vec<StepSpec>> {
                 .collect(),
             name: step.name,
             endpoint_id: step.endpoint_id,
-            request: serde_json::from_value(step.request_config)?,
+            request: match options.receive {
+                Some(_) => RequestTemplate::default(),
+                None => serde_json::from_value(step.request_config)?,
+            },
             extract: step
                 .extract_variables
                 .as_object()
                 .cloned()
                 .unwrap_or_default(),
             timeout_ms: step.timeout_ms,
-            parallel: parallel_of(&step.options),
+            parallel: options.parallel,
+            retry_for_seconds: options.retry_for_seconds,
+            receive: options.receive,
         });
     }
     Ok(steps)

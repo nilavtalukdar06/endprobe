@@ -8,7 +8,7 @@ use rusqlite::Connection;
 
 use crate::support::{DataDir, count, rows, server, tables, test_data};
 
-const VERSION: &str = "0007";
+const VERSION: &str = "0008";
 
 fn start_and_stop(root: &Path) -> Output {
     server(root).output().unwrap()

@@ -60,7 +60,9 @@ pub struct ReceivedItem {
     pub request_id: Id,
     pub received_at: Time,
     pub method: String,
-    #[schemars(description = "The part after the mock's or webhook's URL.")]
+    #[schemars(
+        description = "The part after the mock's or webhook's URL, or the recipients of an email."
+    )]
     pub path: String,
     #[schemars(description = "The status it was answered with.")]
     pub status_code: u16,
@@ -89,6 +91,16 @@ pub struct WaitResult {
     #[schemars(description = "Why the newest request does not match.")]
     pub mismatches: Vec<String>,
     pub serving: Serving,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct EmailResult {
+    #[serde(flatten)]
+    pub found: WaitResult,
+    #[schemars(
+        description = "Host and port for the API's SMTP settings; null if emails are not received."
+    )]
+    pub smtp: Option<String>,
 }
 
 #[derive(Serialize, JsonSchema)]

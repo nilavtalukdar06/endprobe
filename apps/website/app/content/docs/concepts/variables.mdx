@@ -73,4 +73,6 @@ For a single request, `extract_response_variables` does the same and saves the v
 
 Separate alternatives with `||`. The first one that exists is used, as in `body.token || body.data.access_token`.
 
+To take a part of a text, add `~` and a regular expression, as in `body.message ~ code is (\d+)`. The first group is used, or the whole match if there is no group.
+
 A name that contains dots goes in brackets and quotes, as in `body["user.name"]`.

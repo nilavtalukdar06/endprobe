@@ -7,6 +7,8 @@ description: What the server does not do
 - **WebSocket tests are written, not generated.** See [what is not supported](/docs/testing/websockets#what-is-not-supported).
 - **Generated tests know the document, not your rules.** See [what they cannot know](/docs/testing/generating-tests#what-generated-tests-cannot-know).
 - **Your database is never touched.** Accounts that the API cannot create, such as admins, have to exist already.
+- **Emails are received by SMTP only**, and without encryption. An API that calls a mail service over HTTP needs a switch for tests.
+- **A load test cannot use steps that wait** for background work, emails or webhooks.
 - **Mock servers need an OpenAPI document.** They do not stand in for GraphQL APIs, and do not filter, sort or split lists into pages.
 - **No public address.** Services on the internet need a [tunnel](/docs/testing/webhooks#services-on-the-internet) to reach a mock server or webhook.
 - **One file per document.** References from an OpenAPI document to other files are not followed.

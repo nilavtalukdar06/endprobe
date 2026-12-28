@@ -26,6 +26,8 @@ The first version. The Docker image is on [Docker Hub](https://hub.docker.com/r/
 - [Fuzzing](/docs/testing/fuzzing) with hundreds of unusual requests, which returns only distinct problems and can be repeated
 - [Several accounts](/docs/concepts/authentication#several-accounts) for each environment, and [simultaneous requests](/docs/testing/writing-tests#send-a-request-several-times-at-once) to find race conditions
 - Assertions that compare with earlier values, patterns and lengths, and a [comparison with the document](/docs/testing/running-tests#differences-from-the-document) in every run
+- [Emails](/docs/testing/emails) that the API sends are received on your computer, so a test can use their codes and links
+- Test steps that [wait](/docs/testing/writing-tests#wait-for-work-in-the-background) for background work, emails and webhooks
 - [Protected environments](/docs/concepts/environments#protect-an-environment) that refuse test runs until you allow them
 - Test runs with setup and cleanup phases
 - Failure analysis, baselines and regression detection

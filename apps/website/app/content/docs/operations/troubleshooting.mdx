@@ -56,8 +56,12 @@ The container exists already. Start it with `docker start endprobe-serve`, or re
 Publish another port, and tell Endprobe about it:
 
 ```sh
-docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4020:4010 -e ENDPROBE_PUBLIC_URL=http://localhost:4020 -v endprobe-data:/data nilavtalukdar1/endprobe serve
+docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4020:4010 -p 127.0.0.1:1025:1025 -e ENDPROBE_PUBLIC_URL=http://localhost:4020 -v endprobe-data:/data nilavtalukdar1/endprobe serve
 ```
+
+### Port 1025 is already in use
+
+Another mail catcher such as Mailpit may run already. Publish another port with `-p 127.0.0.1:1026:1025`, and use 1026 in your API's SMTP settings.
 
 ### A mock server is not found after an update
 

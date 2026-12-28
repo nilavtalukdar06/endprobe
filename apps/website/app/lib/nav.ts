@@ -95,6 +95,7 @@ export const docGroups: DocGroup[] = [
       { slug: "testing/load-testing", title: "Load Testing", icon: "gauge" },
       { slug: "testing/mock-servers", title: "Mock Servers", icon: "stack" },
       { slug: "testing/webhooks", title: "Webhooks", icon: "send" },
+      { slug: "testing/emails", title: "Emails", icon: "send" },
     ],
   },
   {

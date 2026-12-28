@@ -383,7 +383,7 @@ CREATE TABLE listeners (
     id INTEGER NOT NULL,
     url VARCHAR NOT NULL,
     version VARCHAR NOT NULL,
-    seen_at TIMESTAMP NOT NULL,
+    seen_at TIMESTAMP NOT NULL, smtp_port INTEGER,
     PRIMARY KEY (id)
 );
 

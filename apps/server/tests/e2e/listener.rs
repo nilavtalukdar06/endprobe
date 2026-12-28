@@ -10,6 +10,7 @@ use crate::support::server;
 pub struct Listener {
     child: Child,
     port: u16,
+    pub smtp_port: u16,
 }
 
 pub struct Reply {
@@ -36,16 +37,22 @@ impl Listener {
         let mut child = server(root)
             .arg("serve")
             .env("ENDPROBE_LISTEN", "127.0.0.1:0")
+            .env("ENDPROBE_SMTP_LISTEN", "127.0.0.1:0")
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
-        let mut line = String::new();
-        BufReader::new(child.stdout.take().unwrap())
-            .read_line(&mut line)
-            .unwrap();
-        let port = line.trim().rsplit(':').next().unwrap().parse();
-        let port = port.unwrap_or_else(|_| panic!("no port in {line:?}"));
-        Listener { child, port }
+        let mut output = BufReader::new(child.stdout.take().unwrap());
+        let mut port = |before: char| {
+            let mut line = String::new();
+            output.read_line(&mut line).unwrap();
+            let port = line.trim().rsplit(before).next().unwrap().parse();
+            port.unwrap_or_else(|_| panic!("no port in {line:?}"))
+        };
+        Listener {
+            port: port(':'),
+            smtp_port: port(' '),
+            child,
+        }
     }
 
     pub fn url(&self) -> String {
