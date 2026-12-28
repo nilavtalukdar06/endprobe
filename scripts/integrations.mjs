@@ -43,7 +43,7 @@ const servers = (options) => ({ mcpServers: { endprobe: server(options) } });
 
 const serveCommand = [
   "docker run -d --name endprobe-serve --restart unless-stopped",
-  `-p 127.0.0.1:4010:4010 -v endprobe-data:/data ${image} serve`,
+  `-p 127.0.0.1:4010:4010 -p 127.0.0.1:1025:1025 -v endprobe-data:/data ${image} serve`,
 ].join(" ");
 
 const skillsFolder = "plugins/endprobe/skills";

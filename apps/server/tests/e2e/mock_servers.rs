@@ -391,7 +391,7 @@ fn responses_can_be_chosen() {
         json!({"api_id": other}),
         "discover_api",
     );
-    c.fails("list_received_requests", json!({}), "either");
+    c.fails("list_received_requests", json!({}), "Give one of");
     c.fails(
         "delete_mock_server",
         json!({"mock_id": random_id()}),

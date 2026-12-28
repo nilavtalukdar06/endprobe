@@ -4,6 +4,7 @@ pub mod background;
 pub mod checks;
 pub mod coverage;
 pub mod discovery;
+pub mod emails;
 pub mod endpoints;
 pub mod environments;
 pub mod execution;

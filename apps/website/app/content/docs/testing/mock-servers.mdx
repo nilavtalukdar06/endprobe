@@ -12,7 +12,7 @@ A mock server answers like the API in an OpenAPI document. Use it to build a fro
 Mock servers and [webhooks](/docs/testing/webhooks) must stay reachable when your client is closed, so they run in a second container. Start it once:
 
 ```sh
-docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4010 -v endprobe-data:/data nilavtalukdar1/endprobe serve
+docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4010 -p 127.0.0.1:1025:1025 -v endprobe-data:/data nilavtalukdar1/endprobe serve
 ```
 
 It shares its data with the server that your client starts, so your agent controls it without any other setup. Only your own computer can reach it. Your agent gets this command from the tools and can run it for you.
@@ -73,7 +73,7 @@ An app in a container reaches the mock through `http://host.docker.internal:4010
 
 ```sh
 docker network create endprobe
-docker run -d --name endprobe-serve --restart unless-stopped --network endprobe -p 127.0.0.1:4010:4010 -v endprobe-data:/data nilavtalukdar1/endprobe serve
+docker run -d --name endprobe-serve --restart unless-stopped --network endprobe -p 127.0.0.1:4010:4010 -p 127.0.0.1:1025:1025 -v endprobe-data:/data nilavtalukdar1/endprobe serve
 ```
 
 Containers in that network use `http://endprobe-serve:4010`.

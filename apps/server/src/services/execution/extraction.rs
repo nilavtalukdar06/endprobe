@@ -97,19 +97,54 @@ pub fn split_root<'a>(expression: &'a str, roots: &[&str]) -> Option<(&'a str, &
     Some(expression.split_at(root.len()))
 }
 
-pub fn extract_value(expression: &str, status: Option<i64>, response: &Response) -> Result<String> {
+fn split_pattern(expression: &str) -> (&str, Option<&str>) {
+    match expression.split_once(" ~ ") {
+        Some((path, pattern)) => (path.trim(), Some(pattern.trim())),
+        None => (expression.trim(), None),
+    }
+}
+
+fn compile(pattern: &str) -> Result<Regex> {
+    Regex::new(pattern).map_err(|error| tool_error!("the pattern is not valid: {error}"))
+}
+
+pub fn check_pattern(expression: &str) -> Result<()> {
+    for alternative in expression.split("||") {
+        if let (_, Some(pattern)) = split_pattern(alternative) {
+            compile(pattern)?;
+        }
+    }
+    Ok(())
+}
+
+pub fn extract_with(expression: &str, look_up: &dyn Fn(&str) -> Result<Value>) -> Result<String> {
+    let one = |alternative: &str| {
+        let (path, pattern) = split_pattern(alternative);
+        let value = plain_text(&look_up(path)?)?;
+        let Some(pattern) = pattern else {
+            return Ok(value);
+        };
+        let found = compile(pattern)?.captures(&value).and_then(|found| {
+            let part = found.get(1).or(found.get(0))?;
+            Some(part.as_str().to_string())
+        });
+        found.ok_or_else(|| tool_error!("nothing matches {}", quoted(pattern)))
+    };
     let mut alternatives = expression.split("||");
-    let first = extract_one(alternatives.next().unwrap_or_default(), status, response);
+    let first = one(alternatives.next().unwrap_or_default());
     if first.is_ok() {
         return first;
     }
-    let mut found = alternatives.map(|expression| extract_one(expression, status, response));
-    found.find(Result::is_ok).unwrap_or(first)
+    alternatives.map(one).find(Result::is_ok).unwrap_or(first)
 }
 
-fn extract_one(expression: &str, status: Option<i64>, response: &Response) -> Result<String> {
+pub fn extract_value(expression: &str, status: Option<i64>, response: &Response) -> Result<String> {
+    extract_with(expression, &|path| look_up(path, status, response))
+}
+
+fn look_up(expression: &str, status: Option<i64>, response: &Response) -> Result<Value> {
     let roots = ["status", "headers", "cookies", "body", "$"];
-    let Some((source, rest)) = split_root(expression.trim(), &roots) else {
+    let Some((source, rest)) = split_root(expression, &roots) else {
         bail!("must start with status, headers, cookies, body or $");
     };
     let value = match source {
@@ -134,7 +169,7 @@ fn extract_one(expression: &str, status: Option<i64>, response: &Response) -> Re
             walk_path(&document, rest)?.clone()
         }
     };
-    plain_text(&value)
+    Ok(value)
 }
 
 pub fn plain_text(value: &Value) -> Result<String> {
@@ -227,6 +262,9 @@ mod tests {
             ("status", "201"),
             (" headers.X-Id ", "h1"),
             ("cookies.Sid", "c1"),
+            ("cookies.Sid ~ c(.)", "1"),
+            ("cookies.Sid ~ [a-z]", "c"),
+            ("cookies.Sid ~ x || status", "201"),
             ("body.items[0].id", "5"),
             ("$.items.0.id", "5"),
             ("body[0]", "{\"ok\": true}"),

@@ -325,12 +325,12 @@ Supported types are bearer token, API key (header, query or cookie), basic and O
 client credentials. For sign-in pages, get a token first or log in from a setup
 case. Give a login a name, such as `other_user`, to test with several accounts.
 
-## Mock servers and webhooks
+## Mock servers, webhooks and emails
 
-Both need a server that keeps running when your client is closed. Start it once:
+They need a server that keeps running when your client is closed. Start it once:
 
 ```sh
-docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4010 -v endprobe-data:/data nilavtalukdar1/endprobe serve
+docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4010 -p 127.0.0.1:1025:1025 -v endprobe-data:/data nilavtalukdar1/endprobe serve
 ```
 
 Only your own computer can reach it, at `http://localhost:4010`. Then ask your agent:
@@ -339,12 +339,17 @@ Only your own computer can reach it, at `http://localhost:4010`. Then ask your a
 
 > Check that a paid order sends a webhook with the order's ID.
 
+> Sign up, read the code from the email, and confirm the account.
+
+For emails, set the SMTP server of your API's test configuration to `localhost`, port
+1025, without encryption. Nothing is delivered to anyone.
+
 Services on the internet cannot reach your computer without a tunnel. The
-[documentation](https://endprobe.vercel.app/docs/testing/mock-servers) explains both.
+[documentation](https://endprobe.vercel.app/docs/testing/mock-servers) explains all three.
 
 ## Tool reference
 
-There are 79 tools.
+There are 80 tools.
 
 | Area                  | Tools                                                                                                                                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -354,7 +359,7 @@ There are 79 tools.
 | GraphQL               | `discover_graphql_schema` `list_graphql_operations` `execute_graphql` `execute_graphql_subscription` `generate_graphql_tests`                                                                                                                                   |
 | Load testing          | `run_load_test` `get_load_test_results` `list_load_tests` `stop_load_test`                                                                                                                                                       |
 | Mock servers          | `create_mock_server` `list_mock_servers` `set_mock_response` `reset_mock_server` `delete_mock_server` `list_received_requests` `get_received_request`                                                                            |
-| Webhooks              | `create_webhook` `list_webhooks` `wait_for_webhook` `replay_webhook` `delete_webhook`                                                                                                                                            |
+| Webhooks, emails         | `create_webhook` `list_webhooks` `wait_for_webhook` `replay_webhook` `delete_webhook` `wait_for_email`                                                                                                                                            |
 | Writing tests         | `generate_test_cases` `generate_edge_cases` `generate_security_tests` `generate_behavior_tests` `generate_workflow_tests` `fuzz_endpoint` `get_generated_tests` `save_test_suite` `add_test_cases` `list_test_suites` `get_test_case` `update_test_case` `delete_test_case` `delete_test_suite` `get_test_coverage` |
 | Running tests         | `run_test_suite` `run_test_case` `run_test_scenario` `rerun_failed_tests` `stop_test_execution` `get_test_results` `list_test_executions` `clear_history`                                                                        |
 | Validation            | `validate_response_schema` `assert_response` `compare_responses` `validate_api_contract`                                                                                                                                         |
@@ -371,6 +376,7 @@ Your MCP client shows each tool's description and parameters.
 | `ENDPROBE_FILES_DIR`  | Folder that spec files and uploads may be read from | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
 | `ENDPROBE_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
 | `ENDPROBE_LISTEN`     | Address for `endprobe serve`                        | `127.0.0.1:4010`. `0.0.0.0:4010` in the Docker image                                                                                                             |
+| `ENDPROBE_SMTP_LISTEN` | Address where `endprobe serve` receives emails, or `off` | `127.0.0.1:1025`. `0.0.0.0:1025` in the Docker image |
 | `ENDPROBE_PUBLIC_URL` | URL that others reach `endprobe serve` at           | `http://localhost:` and the port                                                                                                                                 |
 | `ENDPROBE_PROMPTS`    | Set to `off` to hide the server's prompts           | On                                                                                                                                                               |
 

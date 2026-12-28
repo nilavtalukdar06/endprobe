@@ -112,6 +112,7 @@ impl Users<'_> {
         let shared = Shared {
             client: self.clients.get(&step_timeout(step)),
             token: Some(self.token),
+            is_stopped: None,
         };
         attempt(&self.load.target, step, variables, &shared)
     }

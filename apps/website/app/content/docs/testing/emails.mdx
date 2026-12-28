@@ -1,0 +1,80 @@
+---
+title: Emails
+description: Receive the emails your API sends, and use their codes and links in tests
+---
+
+Many APIs send a code or a link by email, and wait until it comes back. Endprobe can receive those emails on your computer, so one test can sign up, read the code and confirm the account.
+
+It needs the same second container as mock servers. [Start it once](/docs/testing/mock-servers#start-the-server). If you created it before emails were supported, remove it with `docker rm -f endprobe-serve` and start it again, so that port 1025 is open. Your data is kept.
+
+## Point your API at Endprobe
+
+Set the SMTP server of your API's **test** configuration:
+
+| Setting        | Value                                                         |
+| -------------- | ------------------------------------------------------------- |
+| Host           | `localhost`, or `host.docker.internal` from another container |
+| Port           | `1025`                                                        |
+| Encryption     | None                                                          |
+| User, password | Anything, or nothing                                          |
+
+Nothing is delivered to anyone. An API that sends through a service's HTTP API, such as Resend or SendGrid, in place of SMTP needs a switch in its test configuration.
+
+## Use an email in a test
+
+A step with `receive` in place of `request` waits for an email:
+
+```json title="Steps"
+[
+  {
+    "name": "Sign up",
+    "request": {
+      "method": "POST",
+      "url": "/signup",
+      "body": { "email": "{{$email}}", "password": "Passw0rd!2025" }
+    }
+  },
+  {
+    "name": "Read the code",
+    "receive": { "email_to": "{{$email}}" },
+    "assertions": [
+      { "field": "body.subject", "operator": "contains", "expected": "Confirm" }
+    ],
+    "extract": { "code": "body.text ~ code is (\\d{6})" }
+  },
+  {
+    "name": "Confirm",
+    "request": {
+      "method": "POST",
+      "url": "/confirm",
+      "body": { "email": "{{$email}}", "code": "{{code}}" }
+    }
+  }
+]
+```
+
+The step passes as soon as an email arrives that meets every assertion. It looks at emails that came in since the test case began, and never uses the same one twice, so a second `receive` waits for the next email. `timeout_ms` limits the wait, which is 30 seconds by default.
+
+| Field                      | Holds                                           |
+| -------------------------- | ----------------------------------------------- |
+| `body.subject`             | The subject                                     |
+| `body.text`, `body.html`   | The content. `text` is made from HTML if needed |
+| `body.links[0]`            | The links in it, in order                       |
+| `body.from`, `body.to`     | Sender and recipients                           |
+| `body.attachments[0].name` | Attachments: name, type and size, not contents  |
+| `headers.<name>`           | Any header                                      |
+
+`body.text ~ code is (\\d{6})` takes the first group of a [pattern](/docs/concepts/variables#expressions).
+
+## Look at emails yourself
+
+> Request a password reset for ann@example.com and show me the email.
+
+Your agent uses `wait_for_email`, or `list_received_requests` with `emails: true`.
+
+## What is kept
+
+The newest 200 emails are kept, encrypted. An email can have up to 10 MB.
+
+> [!NOTE]
+> If port 1025 is taken, for example by Mailpit, publish another one such as `-p 127.0.0.1:1026:1025`. For a native binary, set [`ENDPROBE_SMTP_LISTEN`](/docs/operations/configuration), or set it to `off`.

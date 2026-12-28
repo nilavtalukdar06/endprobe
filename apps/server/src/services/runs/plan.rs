@@ -3,7 +3,7 @@ use serde_json::{Map, Value};
 
 use crate::error::Result;
 use crate::models::{Assertion, Id, Phase, TestCase, TestSuite};
-use crate::schemas::StepSpec;
+use crate::schemas::{StepOptions, StepSpec};
 use crate::services::checks::contract::Contract;
 
 pub struct PlannedStep {
@@ -11,7 +11,7 @@ pub struct PlannedStep {
     pub request: Value,
     pub extract: Map<String, Value>,
     pub timeout_ms: Option<i64>,
-    pub parallel: usize,
+    pub options: StepOptions,
     pub assertions: Vec<Assertion>,
 }
 
@@ -30,16 +30,10 @@ impl PlannedStep {
             request: serde_json::to_value(&spec.request)?,
             extract: spec.extract.clone(),
             timeout_ms: spec.timeout_ms,
-            parallel: spec.parallel.unwrap_or(1),
+            options: spec.options(),
             assertions: assertions.collect(),
         })
     }
-}
-
-pub fn parallel_of(options: &Value) -> Option<usize> {
-    options["parallel"]
-        .as_u64()
-        .map(|parallel| parallel as usize)
 }
 
 pub struct PlannedCase {
@@ -98,7 +92,7 @@ pub fn plan_case(db: &Connection, case: &TestCase) -> Result<PlannedCase> {
             .cloned()
             .unwrap_or_default(),
         timeout_ms: step.timeout_ms,
-        parallel: parallel_of(&step.options).unwrap_or(1),
+        options: StepOptions::load(&step.options),
     });
     Ok(PlannedCase {
         id: case.id,

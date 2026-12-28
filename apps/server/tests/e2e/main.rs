@@ -23,5 +23,6 @@ mod support;
 mod tools;
 mod uploads;
 mod validation;
+mod waiting;
 mod webhooks;
 mod websocket;

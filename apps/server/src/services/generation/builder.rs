@@ -323,10 +323,8 @@ pub fn make_case(context: &EndpointContext, case: NewCase<'_>) -> TestCaseSpec {
             name: context.label(),
             endpoint_id: Some(context.endpoint_id),
             request: case.request,
-            extract: Map::new(),
             assertions: case.assertions,
-            timeout_ms: None,
-            parallel: None,
+            ..StepSpec::default()
         }],
     }
 }

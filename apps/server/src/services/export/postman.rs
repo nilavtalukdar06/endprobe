@@ -11,7 +11,7 @@ use crate::bail;
 use crate::compat::{dumps, dumps_pretty, head, quote, quoted, text, urlencode_body};
 use crate::error::Result;
 use crate::models::{Assertion, Environment, Id};
-use crate::schemas::PostmanExport;
+use crate::schemas::{PostmanExport, StepOptions};
 use crate::security::decrypt_value;
 use crate::services::apis::get_api;
 use crate::services::execution::Secrets;
@@ -418,13 +418,29 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
                 ));
                 continue;
             }
-            if step.parallel > 1 {
+            let reason = match &step.options {
+                StepOptions {
+                    receive: Some(_), ..
+                } => Some("cannot receive emails and webhooks"),
+                StepOptions {
+                    parallel: Some(_), ..
+                } => Some("cannot send one request several times at once"),
+                _ => None,
+            };
+            if let Some(reason) = reason {
                 notes.push(format!(
-                    "Left out {} of {}: Postman cannot send one request several times at once",
+                    "Left out {} of {}: Postman {reason}",
                     quoted(&record.name),
                     quoted(&case.name)
                 ));
                 continue;
+            }
+            if step.options.retry_for_seconds.is_some() {
+                notes.push(format!(
+                    "{} of {} is sent once: retry_for_seconds is not exported",
+                    quoted(&record.name),
+                    quoted(&case.name)
+                ));
             }
             let assertions: Vec<_> = step
                 .assertions

@@ -67,16 +67,19 @@ arguments! {
     }
 
     struct ListReceived {
-        #[schemars(description = "Give either mock_id or webhook_id")]
+        #[schemars(description = "Give one of mock_id, webhook_id and emails")]
         mock_id: Option<Id>,
         webhook_id: Option<Id>,
+        #[schemars(description = "List the emails that were received")]
+        #[serde(default)]
+        emails: bool,
         #[serde(default = "twenty")]
         #[schemars(range(min = 1, max = 200))]
         limit: i64,
     }
 
     struct OneReceived {
-        #[schemars(description = "Request ID from list_received_requests or wait_for_webhook")]
+        #[schemars(description = "Request ID from list_received_requests, wait_for_webhook or wait_for_email")]
         request_id: Id,
     }
 }
@@ -174,19 +177,23 @@ pub fn register(tools: &mut Registry) {
     );
     tools.list_tool(
         "list_received_requests",
-        "List the requests that a mock server or a webhook received, newest first. The newest 200 \
-         of each are kept.",
+        "List the requests that a mock server or a webhook received, or the received emails, \
+         newest first. The newest 200 of each are kept.",
         read_only(),
         |ListReceived {
              mock_id,
              webhook_id,
+             emails,
              limit,
          }| {
             read(|db| {
-                let owner = match (mock_id, webhook_id) {
-                    (Some(id), None) => Owner::Mock(mocks::get(db, id)?.id),
-                    (None, Some(id)) => Owner::Webhook(crate::services::webhooks::get(db, id)?.id),
-                    _ => bail!("Give either mock_id or webhook_id"),
+                let owner = match (mock_id, webhook_id, emails) {
+                    (Some(id), None, false) => Owner::Mock(mocks::get(db, id)?.id),
+                    (None, Some(id), false) => {
+                        Owner::Webhook(crate::services::webhooks::get(db, id)?.id)
+                    }
+                    (None, None, true) => Owner::Emails,
+                    _ => bail!("Give one of mock_id, webhook_id and emails"),
                 };
                 received::list(db, owner, limit)
             })
@@ -194,7 +201,8 @@ pub fn register(tools: &mut Registry) {
     );
     tools.tool(
         "get_received_request",
-        "Get the headers, query and body of a request that a mock server or a webhook received.",
+        "Get the headers, query and body of a request that a mock server or a webhook received, or \
+         an email with its text, HTML and links.",
         read_only(),
         |OneReceived { request_id }| read(|db| received::describe(&received::get(db, request_id)?)),
     );
