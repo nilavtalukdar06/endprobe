@@ -33,6 +33,9 @@ arguments! {
         #[serde(default = "thirty")]
         #[schemars(range(min = 0, max = 300))]
         wait_seconds: f64,
+        #[schemars(description = "Needed for a protected environment. Ask the user first")]
+        #[serde(default)]
+        allow_protected: bool,
     }
 
     struct OneLoad {
@@ -83,6 +86,7 @@ pub fn register(tools: &mut Registry) {
              max_requests_per_second,
              thresholds,
              wait_seconds,
+             allow_protected,
          }| {
             let settings = LoadSettings {
                 virtual_users,
@@ -91,7 +95,13 @@ pub fn register(tools: &mut Registry) {
                 max_requests_per_second,
                 thresholds,
             };
-            load::start(test_case_id, environment_id, settings, wait_seconds)
+            load::start(
+                test_case_id,
+                environment_id,
+                settings,
+                wait_seconds,
+                allow_protected,
+            )
         },
     );
     tools.tool(

@@ -21,6 +21,8 @@ arguments! {
         #[serde(default)]
         #[schemars(schema_with = "optional_strings")]
         variables: Option<Strings>,
+        #[schemars(description = "True makes test runs and load tests ask for allow_protected. Set it when the data must not change; default is true for names such as prod or live")]
+        protected: Option<bool>,
     }
 
     struct OneEnvironment {
@@ -39,6 +41,8 @@ arguments! {
         base_url: Option<String>,
         #[schemars(description = "Needed when base_url moves to another server: true sends the stored credentials and secret variables there, false deletes them. Ask the user.")]
         keep_secrets: Option<bool>,
+        #[schemars(description = "Whether test runs and load tests need allow_protected. Ask the user before removing it")]
+        protected: Option<bool>,
     }
 
     struct DeleteVariable {
@@ -71,11 +75,13 @@ pub fn register(tools: &mut Registry) {
              name,
              base_url,
              variables,
+             protected,
          }| {
             let variables = new_variables(variables.unwrap_or_default(), true);
             write(|db| {
-                let id =
-                    environments::register_environment(db, api_id, &name, &base_url, &variables)?;
+                let id = environments::register_environment(
+                    db, api_id, &name, &base_url, &variables, protected,
+                )?;
                 EnvironmentInfo::load(db, id)
             })
         },
@@ -96,7 +102,7 @@ pub fn register(tools: &mut Registry) {
     );
     tools.tool(
         "update_environment",
-        "Rename an environment or change its base URL.",
+        "Rename an environment, change its base URL or protect its data.",
         destroys().idempotent(true),
         |UpdateEnvironment {
              api_id,
@@ -104,6 +110,7 @@ pub fn register(tools: &mut Registry) {
              name,
              base_url,
              keep_secrets,
+             protected,
          }| {
             write(|db| {
                 let secrets_removed = environments::update_environment(
@@ -113,6 +120,7 @@ pub fn register(tools: &mut Registry) {
                     name.as_deref(),
                     base_url.as_deref(),
                     keep_secrets,
+                    protected,
                 )?;
                 let environment = EnvironmentInfo::load(db, environment_id)?;
                 Ok(EnvironmentUpdated {

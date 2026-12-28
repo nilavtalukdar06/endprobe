@@ -66,7 +66,7 @@ pub fn read(uri: &str) -> Result<String> {
         Ok(match kind {
             "apis" => serde_json::to_value(ApiDetails::load(db, id)?)?,
             "suites" => serde_json::to_value(suites::describe_suite(db, id)?)?,
-            "runs" => serde_json::to_value(runs::results::describe_run(db, id)?)?,
+            "runs" => serde_json::to_value(runs::results::describe_run(db, id, true)?)?,
             _ => return Err(unknown()),
         })
     })?;

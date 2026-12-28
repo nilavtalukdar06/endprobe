@@ -7,12 +7,12 @@ use serde_json::{Map, Value, json};
 use super::assertions::{Verdict, evaluate, parse_body};
 use super::plan::PlannedStep;
 use super::runner::Target;
-use crate::compat::{shorten, text};
+use crate::compat::{condense, shorten, text};
 use crate::db::{self, first};
 use crate::error::{Error, Result};
 use crate::models::{AsJson, Assertion, Id, StepStatus};
 use crate::schemas::RequestSpec;
-use crate::services::execution::extraction::{extract_value, is_sensitive_name};
+use crate::services::execution::extraction::{extract_value, is_sensitive_name, walk_path};
 use crate::services::execution::prepare::{PreparedRequest, RequestOptions, prepare_request};
 use crate::services::execution::redaction::{MASK, Redactor, mask_headers};
 use crate::services::execution::send::{Outcome, Sending, SharedToken, TIMEOUT, send_with};
@@ -20,6 +20,7 @@ use crate::services::execution::websocket::Timing;
 use crate::services::execution::{Secrets, Variables};
 use crate::tool_error;
 
+const COOKIE: &str = "$cookie:";
 const MAX_STORED_BODY: usize = 20_000;
 const MAX_STORED_VALUE: usize = 1_000;
 const MAX_EXPLAINED_VALUE: usize = 100;
@@ -186,6 +187,17 @@ pub fn attempt<'a>(
         .secrets
         .extend(sensitive.map(|(_, value)| value.clone()));
 
+    if prepared.uses_auth && !prepared.has_header("Cookie") {
+        let mut cookies: Vec<_> = variables
+            .iter()
+            .filter_map(|(name, value)| Some(format!("{}={value}", name.strip_prefix(COOKIE)?)))
+            .collect();
+        cookies.sort();
+        if !cookies.is_empty() {
+            prepared.set_header("Cookie", cookies.join("; "));
+        }
+    }
+
     let sending = Sending {
         timeout: step_timeout(step),
         client: shared.client,
@@ -193,6 +205,13 @@ pub fn attempt<'a>(
         ..Sending::default()
     };
     let outcome = send_with(&mut prepared, &sending);
+
+    for name in &outcome.response.removed_cookies {
+        variables.remove(&format!("{COOKIE}{name}"));
+    }
+    for (name, value) in &outcome.response.cookies {
+        variables.insert(format!("{COOKIE}{name}"), text(value));
+    }
 
     let mut verdicts = Vec::new();
     let mut problems = Vec::new();
@@ -231,7 +250,12 @@ pub fn attempt<'a>(
     if problems.is_empty() && verdicts.iter().all(|(_, verdict)| verdict.passed) {
         for (name, expression) in &step.extract {
             let expression = text(expression);
-            match extract_value(&expression, outcome.status_code, &outcome.response) {
+            let sent = expression.strip_prefix("request.body");
+            let found = match sent {
+                Some(path) => walk_path(&prepared.body, path).map(text),
+                None => extract_value(&expression, outcome.status_code, &outcome.response),
+            };
+            match found {
                 Ok(value) => {
                     if is_sensitive_name(&format!("{name} {expression}")) {
                         prepared.secrets.insert(value.clone());
@@ -310,7 +334,7 @@ fn record(
             "method": prepared.method,
             "url": prepared.url,
             "headers": mask_headers(prepared.header_pairs(), &prepared.sensitive_headers),
-            "body": prepared.body,
+            "body": condense(&prepared.body),
         }));
         let headers = outcome
             .response

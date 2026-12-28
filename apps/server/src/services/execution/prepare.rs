@@ -7,7 +7,7 @@ use url::Url;
 
 use super::auth::{Credentials, OAuth2, basic_header, find_profile, resolve_credentials};
 use super::multipart::{self, is_multipart};
-use super::templating::{substitute, substitute_text};
+use super::templating::{UNIQUE, set_built_ins, substitute, substitute_text};
 use super::websocket::{self, Context, Conversation, to_http, to_websocket};
 use super::{Secrets, Variables};
 use crate::compat::{dumps, quoted, text, urlencode, urlencode_body};
@@ -34,10 +34,11 @@ pub struct PreparedRequest {
     pub secrets: Secrets,
     pub sensitive_headers: Vec<String>,
     pub websocket: Option<Conversation>,
+    pub uses_auth: bool,
 }
 
 impl PreparedRequest {
-    fn has_header(&self, name: &str) -> bool {
+    pub fn has_header(&self, name: &str) -> bool {
         self.headers
             .iter()
             .any(|(other, _)| other.eq_ignore_ascii_case(name))
@@ -174,6 +175,9 @@ pub fn prepare_request(
         if let Some(overrides) = options.overrides {
             variables.extend(overrides.clone());
         }
+        if !variables.contains_key(UNIQUE) {
+            set_built_ins(&mut variables);
+        }
         url = substitute_text(&url, &variables)?;
         headers = substitute(&headers, &variables)?;
         params = substitute(&params, &variables)?;
@@ -220,6 +224,7 @@ pub fn prepare_request(
         secrets,
         sensitive_headers: Vec::new(),
         websocket: None,
+        uses_auth: spec.use_auth,
     };
     if let (true, Some(environment)) = (spec.use_auth, &environment) {
         apply_auth(db, environment, &variables, &mut prepared)?;

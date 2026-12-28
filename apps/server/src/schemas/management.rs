@@ -64,6 +64,10 @@ pub struct CoverageReport {
     pub fully_tested: Vec<String>,
     #[schemars(description = "Requests in saved tests that match nothing in the latest spec.")]
     pub not_in_spec: Vec<String>,
+    #[schemars(description = "Endpoints where a step failed the last time it ran.")]
+    pub failing: Vec<String>,
+    #[schemars(description = "Endpoints whose saved tests have not run yet.")]
+    pub never_run: Vec<String>,
     #[schemars(description = "Entries left out because a list was too long.")]
     pub not_shown: usize,
 }

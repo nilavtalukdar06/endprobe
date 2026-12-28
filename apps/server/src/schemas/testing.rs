@@ -160,10 +160,33 @@ pub struct TestCaseDetails {
 }
 
 #[derive(Serialize, JsonSchema)]
+pub struct DraftLine {
+    pub draft_id: String,
+    pub name: String,
+    pub steps: usize,
+    #[schemars(description = "Status that the last step expects.")]
+    pub expects: String,
+    #[schemars(description = "Variables to set before this can run.")]
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub requires_variables: Vec<String>,
+}
+
+#[derive(Serialize, JsonSchema)]
 pub struct GeneratedTests {
     pub api_id: Id,
-    pub test_cases: Vec<TestCaseDraft>,
+    #[schemars(description = "Stands for all of these cases in save_test_suite.")]
+    pub batch_id: String,
+    pub total: usize,
+    pub test_cases: Vec<DraftLine>,
     pub notes: Vec<String>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct GeneratedDetails {
+    pub total: usize,
+    #[schemars(description = "Pass this as offset for the next cases.")]
+    pub next_offset: Option<usize>,
+    pub test_cases: Vec<TestCaseDraft>,
 }
 
 #[derive(Serialize, JsonSchema)]
@@ -186,7 +209,15 @@ pub struct TestSuiteSummary {
     pub test_case_count: usize,
     pub step_count: usize,
     pub test_types: IndexMap<TestType, usize>,
-    pub test_cases: Vec<TestCaseSummary>,
+    #[schemars(
+        description = "Left out of a suite with many cases; list_test_suites with its suite_id shows them."
+    )]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub test_cases: Option<Vec<TestCaseSummary>>,
+    #[schemars(
+        description = "Variables that enabled cases need and neither they nor setup provide."
+    )]
+    pub requires_variables: Vec<String>,
     pub baselines: Vec<BaselineSummary>,
     pub created_at: Time,
 }

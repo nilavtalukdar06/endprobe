@@ -19,6 +19,9 @@ arguments! {
         #[serde(default = "thirty")]
         #[schemars(range(min = 0, max = 300))]
         wait_seconds: f64,
+        #[schemars(description = "Needed for a protected environment. Ask the user first")]
+        #[serde(default)]
+        allow_protected: bool,
     }
 
     struct RunCase {
@@ -28,6 +31,9 @@ arguments! {
         #[serde(default = "thirty")]
         #[schemars(range(min = 0, max = 300))]
         wait_seconds: f64,
+        #[schemars(description = "Needed for a protected environment. Ask the user first")]
+        #[serde(default)]
+        allow_protected: bool,
     }
 
     struct RunScenario {
@@ -37,6 +43,9 @@ arguments! {
         #[serde(default = "thirty")]
         #[schemars(range(min = 0, max = 300))]
         wait_seconds: f64,
+        #[schemars(description = "Needed for a protected environment. Ask the user first")]
+        #[serde(default)]
+        allow_protected: bool,
     }
 
     struct Rerun {
@@ -46,11 +55,22 @@ arguments! {
         #[serde(default = "thirty")]
         #[schemars(range(min = 0, max = 300))]
         wait_seconds: f64,
+        #[schemars(description = "Needed for a protected environment. Ask the user first")]
+        #[serde(default)]
+        allow_protected: bool,
     }
 
     struct OneExecution {
         #[schemars(description = "ID of a test execution")]
         execution_id: Id,
+    }
+
+    struct ShowExecution {
+        #[schemars(description = "ID of a test execution")]
+        execution_id: Id,
+        #[schemars(description = "True lists every case, including all passed ones")]
+        #[serde(default)]
+        all_cases: bool,
     }
 
     struct ListExecutions {
@@ -81,7 +101,7 @@ fn twenty() -> i64 {
 }
 
 fn describe(execution_id: Id) -> Result<TestRunResult> {
-    read(|db| results::describe_run(db, execution_id))
+    read(|db| results::describe_run(db, execution_id, false))
 }
 
 fn start(run: service::Run, wait_seconds: f64) -> Result<TestRunResult> {
@@ -100,8 +120,10 @@ pub fn register(tools: &mut Registry) {
              suite_id,
              environment_id,
              wait_seconds,
+             allow_protected,
          }| {
-            let run = write(|db| service::plan_suite_run(db, suite_id, environment_id))?;
+            let run =
+                write(|db| service::plan_suite_run(db, suite_id, environment_id, allow_protected))?;
             start(run, wait_seconds)
         },
     );
@@ -112,9 +134,10 @@ pub fn register(tools: &mut Registry) {
         |RunCase {
              test_case_id,
              wait_seconds,
+             allow_protected,
          }| {
             start(
-                write(|db| service::plan_case_run(db, test_case_id))?,
+                write(|db| service::plan_case_run(db, test_case_id, allow_protected))?,
                 wait_seconds,
             )
         },
@@ -127,9 +150,10 @@ pub fn register(tools: &mut Registry) {
         |RunScenario {
              scenario_id,
              wait_seconds,
+             allow_protected,
          }| {
             start(
-                write(|db| service::plan_case_run(db, scenario_id))?,
+                write(|db| service::plan_case_run(db, scenario_id, allow_protected))?,
                 wait_seconds,
             )
         },
@@ -141,9 +165,10 @@ pub fn register(tools: &mut Registry) {
         |Rerun {
              execution_id,
              wait_seconds,
+             allow_protected,
          }| {
             start(
-                write(|db| service::plan_rerun(db, execution_id))?,
+                write(|db| service::plan_rerun(db, execution_id, allow_protected))?,
                 wait_seconds,
             )
         },
@@ -163,7 +188,10 @@ pub fn register(tools: &mut Registry) {
         "get_test_results",
         "Get an execution's status and results, with details of failures.",
         read_only(),
-        |OneExecution { execution_id }| describe(execution_id),
+        |ShowExecution {
+             execution_id,
+             all_cases,
+         }| read(|db| results::describe_run(db, execution_id, all_cases)),
     );
     tools.list_tool(
         "list_test_executions",

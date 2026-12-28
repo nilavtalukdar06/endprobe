@@ -252,10 +252,17 @@ fn scalar(name: &str, label: &str) -> Value {
         "date" => json!("2025-01-15"),
         "datetime" | "timestamp" => json!("2025-01-15T10:30:00Z"),
         "uuid" => json!("3fa85f64-5717-4562-b3fc-2c963f66afa6"),
-        "email" | "emailaddress" => json!("user@example.com"),
+        "email" | "emailaddress" => json!("{{$email}}"),
         "url" | "uri" => json!("https://example.com/resource"),
         "json" | "jsonobject" => json!({}),
-        _ => json!("string"),
+        _ => match label.to_lowercase() {
+            label if label.ends_with("email") => json!("{{$email}}"),
+            label if label.contains("password") => json!("Passw0rd!2025"),
+            label if ["username", "handle", "slug", "sku"].contains(&label.as_str()) => {
+                json!("{{$unique}}")
+            }
+            _ => json!("string"),
+        },
     }
 }
 

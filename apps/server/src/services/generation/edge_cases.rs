@@ -1,16 +1,18 @@
 use serde_json::{Map, Value, json};
 
 use super::builder::{
-    Baseline, NewCase, build_baseline, is_credential, make_case, rejected_status, success_status,
+    Baseline, NewCase, build_baseline, has_conflicts, is_credential, is_unique, make_case,
+    rejected_status, success_status,
 };
 use super::context::EndpointContext;
 use super::sampling::{
     MAX_GENERATED_LENGTH, Schema, add, bounds, flatten, is_file, is_nullable, property, required,
-    sample, schema_type, smallest_step, string_of_length, subtract,
+    sample, schema_type, smallest_step, subtract,
 };
 use crate::compat::{text, truthy};
 use crate::models::{Level, TestType};
 use crate::schemas::TestCaseSpec;
+use crate::services::execution::templating::repeated;
 
 struct Variant {
     title: String,
@@ -76,17 +78,13 @@ fn variants(schema: &Schema, in_body: bool) -> Vec<Variant> {
                 return found;
             }
             if let Some(low @ 1..=MAX_GENERATED_LENGTH) = limit("minLength") {
-                let shorter = string_of_length(low - 1);
+                let shorter = repeated(low - 1);
                 add_variant("shorter than minLength", shorter.into(), false);
-                add_variant("exactly minLength", string_of_length(low).into(), true);
+                add_variant("exactly minLength", repeated(low).into(), true);
             }
             if let Some(high @ ..MAX_GENERATED_LENGTH) = limit("maxLength") {
-                add_variant(
-                    "longer than maxLength",
-                    string_of_length(high + 1).into(),
-                    false,
-                );
-                add_variant("exactly maxLength", string_of_length(high).into(), true);
+                add_variant("longer than maxLength", repeated(high + 1).into(), false);
+                add_variant("exactly maxLength", repeated(high).into(), true);
             }
         }
         Some("array") if in_body => {
@@ -289,9 +287,18 @@ fn body_cases(cases: &mut Cases<'_>, schema: &Schema) {
     }
     let is_upload = |declared: &Schema| is_form && is_file(declared);
     for (name, declared) in properties.iter().filter(|(_, d)| !is_upload(d)) {
-        for variant in variants(declared, !is_form) {
-            if variant.accepted && is_login && is_credential(name) {
+        let unique = is_unique(name, declared, has_conflicts(cases.baseline.context));
+        for mut variant in variants(declared, !is_form) {
+            if variant.accepted && (is_login && is_credential(name) || name.ends_with("email")) {
                 continue;
+            }
+            if variant.accepted && unique && variant.value.is_string() {
+                let size = match variant.title.starts_with("exactly min") {
+                    true => declared.get("minLength"),
+                    false => declared.get("maxLength"),
+                };
+                let size = size.and_then(Value::as_u64).unwrap_or_default();
+                variant.value = format!("{{{{$unique:{size}}}}}").into();
             }
             cases.add_variant(
                 &format!("body {name}"),

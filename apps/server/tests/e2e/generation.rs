@@ -76,7 +76,7 @@ fn drafts_for_endpoints() {
     let c = Client::start(&root);
     let api = c.register("shop", &mock.url);
     let generate = |endpoints: Value, types: &[&str]| {
-        c.ok(
+        c.drafts(
             "generate_test_cases",
             json!({"api_id": api, "endpoints": endpoints, "test_types": types}),
         )
@@ -97,12 +97,24 @@ fn drafts_for_endpoints() {
     );
     let request = |i: usize| &happy["test_cases"][i]["steps"][0]["request"];
     assert_eq!(request(0)["url"], "/api/orders");
-    assert_eq!(request(0)["body"], json!({"userId": 1, "qty": 1}));
-    assert_eq!(request(1)["url"], "/api/orders/{{id}}");
-    assert_eq!(request(1)["params"], json!({"expand": true}));
-    assert_eq!(happy["test_cases"][1]["requires_variables"], json!(["id"]));
+    assert_eq!(
+        request(0)["body"],
+        json!({"userId": "{{userId|json}}", "qty": 1})
+    );
+    assert_eq!(
+        happy["test_cases"][0]["requires_variables"],
+        json!(["userId"])
+    );
+    assert_eq!(request(1)["url"], "/api/orders");
+    let read = &happy["test_cases"][1]["steps"][1]["request"];
+    assert_eq!(read["url"], "/api/orders/{{order_id}}");
+    assert_eq!(read["params"], json!({"expand": true}));
+    assert_eq!(
+        happy["test_cases"][1]["requires_variables"],
+        json!(["userId"])
+    );
 
-    let edges = c.ok(
+    let edges = c.drafts(
         "generate_edge_cases",
         json!({"endpoint_id": ids["POST /orders"]}),
     );
@@ -124,19 +136,19 @@ fn drafts_for_endpoints() {
     }
     assert_eq!(
         edge("body qty: below minimum")["request"]["body"],
-        json!({"userId": 1, "qty": 0})
+        json!({"userId": "{{userId|json}}", "qty": 0})
     );
     assert_eq!(
         edge("missing body field qty")["assertions"][0],
         json!({"field": "status", "operator": "in", "expected": [400, 422]})
     );
 
-    let security = c.ok(
+    let security = c.drafts(
         "generate_security_tests",
         json!({"endpoint_id": ids["GET /orders/{id}"]}),
     );
     assert_eq!(list(&security["test_cases"]).len(), 6);
-    let public = c.ok(
+    let public = c.drafts(
         "generate_security_tests",
         json!({"endpoint_id": ids["POST /users"]}),
     );
@@ -144,8 +156,7 @@ fn drafts_for_endpoints() {
 
     let all: Vec<&Value> = ids.values().collect();
     let many = generate(json!(all), &["happy_path", "edge_case", "security"]);
-    assert_eq!(list(&many["test_cases"]).len(), 60);
-    assert!(many["notes"].to_string().contains("Returned 60 of"));
+    assert!(list(&many["test_cases"]).len() > 60);
     c.fails("generate_test_cases", unknown("GET /nope"), "GET /nope");
     c.fails(
         "generate_edge_cases",
@@ -162,7 +173,7 @@ fn workflows_and_suites() {
     c.ok("discover_api", json!({"api_id": api}));
     let workflow = |description: &str| json!({"api_id": api, "workflow_description": description});
 
-    let made = c.ok(
+    let made = c.drafts(
         "generate_workflow_tests",
         workflow("Sign up a user, then the user logs in, create an order and get the order, finally delete the order"),
     );
@@ -187,10 +198,10 @@ fn workflows_and_suites() {
             ("DELETE", "/api/orders/{{order_id}}"),
         ]
     );
-    assert_eq!(flow["requires_variables"], json!(["email", "password"]));
+    assert_eq!(flow["requires_variables"], json!([]));
     assert_eq!(steps[2]["request"]["body"]["userId"], "{{userId|json}}");
     assert!(steps[0]["extract"]["userId"].is_string());
-    let listed = c.ok(
+    let listed = c.drafts(
         "generate_workflow_tests",
         workflow("1. POST /orders\n2. GET /orders/{id}"),
     );
@@ -222,7 +233,7 @@ fn workflows_and_suites() {
         }
     }
 
-    let happy = c.ok(
+    let happy = c.drafts(
         "generate_test_cases",
         json!({"api_id": api, "endpoints": ["POST /orders", "GET /orders/{id}"], "test_types": ["happy_path"]}),
     );
@@ -242,7 +253,7 @@ fn workflows_and_suites() {
     );
     assert_eq!(
         (&suite["test_case_count"], &suite["step_count"]),
-        (&json!(4), &json!(8))
+        (&json!(4), &json!(9))
     );
     assert_eq!(
         suite["test_types"],
@@ -275,7 +286,7 @@ fn workflows_and_suites() {
 
     let db = root.database();
     let counts = || ["test_suites", "test_cases", "test_steps"].map(|table| count(&db, table));
-    assert_eq!(counts(), [1, 4, 8]);
+    assert_eq!(counts(), [1, 4, 9]);
     assert!(count(&db, "assertions") > 8);
     c.ok("unregister_api", json!({"api_id": api}));
     assert_eq!(counts(), [0, 0, 0]);

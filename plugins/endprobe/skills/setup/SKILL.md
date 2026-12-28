@@ -10,6 +10,7 @@ The request, if one was given: $ARGUMENTS
 1. Call `list_apis`. If the API is already registered, continue with what is missing.
 2. Find the base URL in the project: the start script, a `.env.example`, the compose file or the README. Check that the API answers with `execute_request`. If the server runs in Docker, use `http://host.docker.internal:<port>` in place of `localhost`.
 3. Call `register_api`. Add one environment per server with `register_environment`. Never add production as the active one.
+   Ask the user whether the database behind it can be thrown away, because tests create and delete records. A local server may be connected to real data. If it must not change, pass `protected: true`.
 4. Read the API's description:
    - REST: `discover_api`. It tries common addresses. For a file in the project, pass `spec_path`, relative to the project folder. If that file cannot be reached, pass its text as `spec_document`.
    - GraphQL: `discover_graphql_schema`.
