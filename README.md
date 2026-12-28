@@ -344,7 +344,7 @@ Services on the internet cannot reach your computer without a tunnel. The
 
 ## Tool reference
 
-There are 75 tools.
+There are 77 tools.
 
 | Area                  | Tools                                                                                                                                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -355,7 +355,7 @@ There are 75 tools.
 | Load testing          | `run_load_test` `get_load_test_results` `list_load_tests` `stop_load_test`                                                                                                                                                       |
 | Mock servers          | `create_mock_server` `list_mock_servers` `set_mock_response` `reset_mock_server` `delete_mock_server` `list_received_requests` `get_received_request`                                                                            |
 | Webhooks              | `create_webhook` `list_webhooks` `wait_for_webhook` `replay_webhook` `delete_webhook`                                                                                                                                            |
-| Writing tests         | `generate_test_cases` `generate_edge_cases` `generate_security_tests` `generate_workflow_tests` `save_test_suite` `add_test_cases` `list_test_suites` `get_test_case` `update_test_case` `delete_test_suite` `get_test_coverage` |
+| Writing tests         | `generate_test_cases` `generate_edge_cases` `generate_security_tests` `generate_workflow_tests` `get_generated_tests` `save_test_suite` `add_test_cases` `list_test_suites` `get_test_case` `update_test_case` `delete_test_case` `delete_test_suite` `get_test_coverage` |
 | Running tests         | `run_test_suite` `run_test_case` `run_test_scenario` `rerun_failed_tests` `stop_test_execution` `get_test_results` `list_test_executions` `clear_history`                                                                        |
 | Validation            | `validate_response_schema` `assert_response` `compare_responses` `validate_api_contract`                                                                                                                                         |
 | Analysis              | `analyze_failure` `get_failure_details` `create_baseline` `delete_baseline` `detect_regressions` `generate_test_report`                                                                                                          |

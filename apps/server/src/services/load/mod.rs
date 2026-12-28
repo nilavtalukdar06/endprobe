@@ -10,7 +10,9 @@ use crate::models::{AsJson, Environment, Id, LoadTest, Phase, RunStatus, Time};
 use crate::schemas::{LoadSettings, LoadSummary, LoadTestListItem, LoadTestResult};
 use crate::services::apis::get_api;
 use crate::services::background;
-use crate::services::environments::{ensure_active_environment, get_environment};
+use crate::services::environments::{
+    ensure_active_environment, get_environment, require_unprotected,
+};
 use crate::services::runs::plan::plan_run;
 use crate::services::runs::runner::Target;
 use crate::services::suites::{get_case, get_suite};
@@ -66,6 +68,7 @@ fn plan(
     test_case_id: Id,
     environment_id: Option<Id>,
     settings: LoadSettings,
+    allow_protected: bool,
 ) -> Result<Load> {
     if settings.ramp_up_seconds >= settings.duration_seconds {
         bail!("ramp_up_seconds is part of duration_seconds, so it must be shorter");
@@ -94,6 +97,7 @@ fn plan(
         Some(id) => get_environment(db, &api, id)?,
         None => ensure_active_environment(db, &api)?,
     };
+    require_unprotected(&environment, allow_protected)?;
     let id = Id::new();
     db.execute(
         "INSERT INTO load_tests
@@ -127,8 +131,9 @@ pub fn start(
     environment_id: Option<Id>,
     settings: LoadSettings,
     wait_seconds: f64,
+    allow_protected: bool,
 ) -> Result<LoadTestResult> {
-    let load = db::write(|db| plan(db, test_case_id, environment_id, settings))?;
+    let load = db::write(|db| plan(db, test_case_id, environment_id, settings, allow_protected))?;
     let id = load.id;
     let work = move || {
         if begin(id)? {

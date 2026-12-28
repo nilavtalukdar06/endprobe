@@ -1,4 +1,6 @@
 mod analysis;
+mod authoring;
+mod benchmark;
 mod discovery;
 mod export;
 mod extras;
@@ -11,6 +13,7 @@ mod management;
 mod migrations;
 mod mock;
 mod mock_servers;
+mod planted;
 mod requests;
 mod restart;
 mod runs;

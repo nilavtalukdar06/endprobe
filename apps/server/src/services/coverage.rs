@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
+use serde_json::Value;
 
 use super::apis::get_api;
 use super::checks::contract::{candidate_paths, match_operation};
@@ -10,7 +11,7 @@ use super::generation::edge_cases::edge_cases;
 use crate::compat::{round1, text};
 use crate::db::{first, select};
 use crate::error::Result;
-use crate::models::{Endpoint, Id, TestCase, TestType};
+use crate::models::{Assertion, Endpoint, Id, Operator, StepStatus, TestCase, TestStep, TestType};
 use crate::schemas::{CoverageReport, PartlyTested};
 
 const MAX_LISTED: usize = 100;
@@ -19,6 +20,39 @@ const MAX_LISTED: usize = 100;
 struct Reached {
     cases: usize,
     types: HashSet<TestType>,
+    ran: bool,
+    failed: bool,
+}
+
+fn types_of(
+    case: TestType,
+    step: &TestStep,
+    is_last: bool,
+    assertions: &[Assertion],
+) -> Vec<TestType> {
+    let own = assertions
+        .iter()
+        .filter(|a| a.test_step_id == Some(step.id));
+    let expected: Vec<i64> = own
+        .filter(|a| a.field == "status" && matches!(a.operator, Operator::Equals | Operator::In))
+        .flat_map(|a| match &a.expected_value {
+            Value::Array(values) => values.clone(),
+            value => vec![value.clone()],
+        })
+        .filter_map(|code| code.as_i64())
+        .collect();
+    let mut types = Vec::new();
+    if expected.iter().all(|code| *code < 400) {
+        types.push(TestType::HappyPath);
+        if is_last {
+            types.push(case);
+        }
+    } else if case == TestType::HappyPath {
+        types.push(TestType::EdgeCase);
+    } else {
+        types.push(case);
+    }
+    types
 }
 
 pub fn test_coverage(db: &Connection, api_id: Id) -> Result<CoverageReport> {
@@ -43,14 +77,32 @@ pub fn test_coverage(db: &Connection, api_id: Id) -> Result<CoverageReport> {
         [api_id],
     )?;
     for case in cases {
-        let mut labels = HashSet::new();
-        for step in case.steps(db)? {
+        let mut labels: HashMap<String, Reached> = HashMap::new();
+        let assertions = case.assertions(db)?;
+        let steps = case.steps(db)?;
+        let last = steps.last().map(|step| step.id);
+        for step in steps {
+            let types = types_of(case.test_type, &step, last == Some(step.id), &assertions);
+            let status: Option<StepStatus> = db
+                .query_row(
+                    "SELECT status FROM step_results WHERE test_step_id = ? AND status != 'skipped'
+                     ORDER BY rowid DESC LIMIT 1",
+                    [step.id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let mut note = |label: String| {
+                let reached = labels.entry(label).or_default();
+                reached.types.extend(types.iter().copied());
+                reached.ran |= status.is_some();
+                reached.failed |= status == Some(StepStatus::Failed);
+            };
             let endpoint: Option<Endpoint> = first(db, "WHERE id = ?", [step.endpoint_id])?;
             let label = endpoint.map(|endpoint| format!("{} {}", endpoint.method, endpoint.path));
             if let Some(label) =
                 label.filter(|label| operations.clone().any(|o| o.label() == *label))
             {
-                labels.insert(label);
+                note(label);
                 continue;
             }
             let method = text(&step.request_config["method"]).to_uppercase();
@@ -61,7 +113,7 @@ pub fn test_coverage(db: &Connection, api_id: Id) -> Result<CoverageReport> {
             };
             let paths = candidate_paths(&url, &bases, &base_path);
             match match_operation(operations.clone(), &method, &paths) {
-                Some(operation) => drop(labels.insert(operation.label())),
+                Some(operation) => note(operation.label()),
                 None => {
                     let kind = match step.request_config["websocket"].is_null() {
                         true => method.as_str(),
@@ -74,13 +126,17 @@ pub fn test_coverage(db: &Connection, api_id: Id) -> Result<CoverageReport> {
                 }
             }
         }
-        for label in labels {
+        for (label, found) in labels {
             let reached = reached.entry(label).or_default();
             reached.cases += 1;
-            reached.types.insert(case.test_type);
+            reached.types.extend(found.types);
+            reached.ran |= found.ran;
+            reached.failed |= found.failed;
         }
     }
 
+    let mut failing = Vec::new();
+    let mut never_run = Vec::new();
     let mut untested = Vec::new();
     let mut partly = Vec::new();
     let mut fully = Vec::new();
@@ -90,6 +146,12 @@ pub fn test_coverage(db: &Connection, api_id: Id) -> Result<CoverageReport> {
             untested.push(label);
             continue;
         };
+        if reached.failed {
+            failing.push(label.clone());
+        }
+        if !reached.ran {
+            never_run.push(label.clone());
+        }
         let applies = |test_type: &TestType| match test_type {
             TestType::HappyPath => true,
             TestType::EdgeCase => !edge_cases(context).is_empty(),
@@ -112,7 +174,14 @@ pub fn test_coverage(db: &Connection, api_id: Id) -> Result<CoverageReport> {
     }
 
     let tested = partly.len() + fully.len();
-    let lengths = [untested.len(), partly.len(), fully.len(), unknown.len()];
+    let lengths = [
+        untested.len(),
+        partly.len(),
+        fully.len(),
+        unknown.len(),
+        failing.len(),
+        never_run.len(),
+    ];
     let not_shown = lengths
         .iter()
         .map(|length| length.saturating_sub(MAX_LISTED))
@@ -121,6 +190,8 @@ pub fn test_coverage(db: &Connection, api_id: Id) -> Result<CoverageReport> {
     partly.truncate(MAX_LISTED);
     fully.truncate(MAX_LISTED);
     unknown.truncate(MAX_LISTED);
+    failing.truncate(MAX_LISTED);
+    never_run.truncate(MAX_LISTED);
     Ok(CoverageReport {
         api_id,
         endpoints: contexts.len(),
@@ -133,6 +204,8 @@ pub fn test_coverage(db: &Connection, api_id: Id) -> Result<CoverageReport> {
         partly_tested: partly,
         fully_tested: fully,
         not_in_spec: unknown,
+        failing,
+        never_run,
         not_shown,
     })
 }

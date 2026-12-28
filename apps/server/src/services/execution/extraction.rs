@@ -98,6 +98,16 @@ pub fn split_root<'a>(expression: &'a str, roots: &[&str]) -> Option<(&'a str, &
 }
 
 pub fn extract_value(expression: &str, status: Option<i64>, response: &Response) -> Result<String> {
+    let mut alternatives = expression.split("||");
+    let first = extract_one(alternatives.next().unwrap_or_default(), status, response);
+    if first.is_ok() {
+        return first;
+    }
+    let mut found = alternatives.map(|expression| extract_one(expression, status, response));
+    found.find(Result::is_ok).unwrap_or(first)
+}
+
+fn extract_one(expression: &str, status: Option<i64>, response: &Response) -> Result<String> {
     let roots = ["status", "headers", "cookies", "body", "$"];
     let Some((source, rest)) = split_root(expression.trim(), &roots) else {
         bail!("must start with status, headers, cookies, body or $");
@@ -204,7 +214,7 @@ mod tests {
             headers: json!({"x-id": "h1"}).as_object().unwrap().clone(),
             cookies: json!({"Sid": "c1"}).as_object().unwrap().clone(),
             body: r#"{"items": [{"id": 5, "a.b": null}], "0": {"ok": true}}"#.to_string(),
-            truncated: false,
+            ..Response::default()
         };
         let value = |expression: &str| {
             extract_value(expression, Some(201), &response).unwrap_or_else(|e| format!("! {e}"))
@@ -219,6 +229,8 @@ mod tests {
             ("body.items[0]['a.b']", "! the value is missing or null"),
             ("body.items[3]", "! nothing at 3"),
             ("body.nope", "! nothing at 'nope'"),
+            ("body.nope || body.items[0].id", "5"),
+            ("body.nope || body.neither", "! nothing at 'nope'"),
             ("status.x", "! status has no fields"),
             (
                 "bodyx",

@@ -118,6 +118,7 @@ CREATE TABLE environments (
 	base_url TEXT NOT NULL, 
 	is_active BOOLEAN DEFAULT 1 NOT NULL, 
 	created_at TIMESTAMP DEFAULT (CURRENT_TIMESTAMP) NOT NULL, 
+	is_protected BOOLEAN DEFAULT 0 NOT NULL, 
 	PRIMARY KEY (id), 
 	FOREIGN KEY(api_id) REFERENCES apis (id) ON DELETE CASCADE, 
 	UNIQUE (api_id, name)

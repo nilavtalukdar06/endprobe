@@ -25,6 +25,10 @@ const MIGRATIONS: &[(&str, &str)] = &[
         "0005",
         include_str!("../migrations/0005_mocks_and_webhooks.sql"),
     ),
+    (
+        "0006",
+        include_str!("../migrations/0006_protected_environments.sql"),
+    ),
 ];
 
 pub fn data_dir() -> &'static Path {

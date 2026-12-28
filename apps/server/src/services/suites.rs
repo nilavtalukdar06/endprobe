@@ -18,6 +18,8 @@ use crate::schemas::{
 };
 use crate::{bail, tool_error};
 
+const MAX_LISTED: usize = 20;
+
 pub fn get_suite(db: &Connection, suite_id: Id) -> Result<TestSuite> {
     first(db, "WHERE id = ?", [suite_id])?
         .ok_or_else(|| tool_error!("No test suite with id {suite_id}"))
@@ -234,11 +236,11 @@ pub fn add_test_cases(
 ) -> Result<TestSuiteSummary> {
     let suite = get_suite(db, suite_id)?;
     add_cases(db, &suite, cases)?;
-    summarize(db, suite)
+    summarize(db, suite, MAX_LISTED)
 }
 
 pub fn describe_suite(db: &Connection, suite_id: Id) -> Result<TestSuiteSummary> {
-    summarize(db, get_suite(db, suite_id)?)
+    summarize(db, get_suite(db, suite_id)?, usize::MAX)
 }
 
 pub fn delete_test_suite(db: &Connection, suite_id: Id) -> Result<Deleted> {
@@ -262,8 +264,26 @@ pub fn delete_test_suite(db: &Connection, suite_id: Id) -> Result<Deleted> {
     })
 }
 
-pub fn describe_case(db: &Connection, case: TestCase) -> Result<TestCaseDetails> {
-    let suite = get_suite(db, case.suite_id)?;
+pub fn delete_test_case(db: &Connection, test_case_id: Id) -> Result<Deleted> {
+    let case = get_case(db, test_case_id)?;
+    require_idle(db, case.suite_id)?;
+    let number = |table: &str| {
+        let sql = format!("SELECT count(*) FROM {table} WHERE test_case_id = ?");
+        count(db, &sql, [test_case_id])
+    };
+    let also_deleted = BTreeMap::from([
+        ("step_results", number("step_results")?),
+        ("load_tests", number("load_tests")?),
+    ]);
+    db.execute("DELETE FROM test_cases WHERE id = ?", [test_case_id])?;
+    Ok(Deleted {
+        id: case.id,
+        name: case.name,
+        also_deleted,
+    })
+}
+
+fn step_specs(db: &Connection, case: &TestCase) -> Result<Vec<StepSpec>> {
     let assertions = case.assertions(db)?;
     let mut steps = Vec::new();
     for step in case.steps(db)? {
@@ -296,7 +316,35 @@ pub fn describe_case(db: &Connection, case: TestCase) -> Result<TestCaseDetails>
             timeout_ms: step.timeout_ms,
         });
     }
+    Ok(steps)
+}
 
+fn missing_variables(db: &Connection, suite: &TestSuite) -> Result<Vec<String>> {
+    let mut known: HashSet<String> = HashSet::new();
+    if let Some(environment) = get_api(db, suite.api_id)?.active_environment(db)? {
+        known.extend(environment.variables(db)?.into_iter().map(|v| v.key));
+    }
+    let mut missing = Vec::new();
+    let mut cases = suite.test_cases(db)?;
+    cases.retain(|case| case.is_enabled);
+    cases.sort_by_key(|case| case.phase != Phase::Setup);
+    for case in cases {
+        let steps = step_specs(db, &case)?;
+        for name in required_variables(&steps) {
+            if case.phase != Phase::Cleanup && !known.contains(&name) && !missing.contains(&name) {
+                missing.push(name);
+            }
+        }
+        if case.phase == Phase::Setup {
+            known.extend(steps.iter().flat_map(|step| step.extract.keys().cloned()));
+        }
+    }
+    Ok(missing)
+}
+
+pub fn describe_case(db: &Connection, case: TestCase) -> Result<TestCaseDetails> {
+    let suite = get_suite(db, case.suite_id)?;
+    let steps = step_specs(db, &case)?;
     let mut requires_variables = required_variables(&steps);
     for other in suite.test_cases(db)? {
         if other.phase == Phase::Setup && other.is_enabled && other.id != case.id {
@@ -380,16 +428,32 @@ pub fn update_test_case(
     describe_case(db, get_case(db, test_case_id)?)
 }
 
-pub fn list_test_suites(db: &Connection, api_id: Id) -> Result<Vec<TestSuiteSummary>> {
+pub fn list_test_suites(
+    db: &Connection,
+    api_id: Id,
+    suite_id: Option<Id>,
+) -> Result<Vec<TestSuiteSummary>> {
     get_api(db, api_id)?;
-    let suites: Vec<TestSuite> = select(db, "WHERE api_id = ? ORDER BY name", [api_id])?;
+    let suites: Vec<TestSuite> = select(
+        db,
+        "WHERE api_id = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY name",
+        params![api_id, suite_id],
+    )?;
+    if let (true, Some(suite_id)) = (suites.is_empty(), suite_id) {
+        bail!("That API has no test suite with id {suite_id}");
+    }
+    let limit = if suite_id.is_some() {
+        usize::MAX
+    } else {
+        MAX_LISTED
+    };
     suites
         .into_iter()
-        .map(|suite| summarize(db, suite))
+        .map(|suite| summarize(db, suite, limit))
         .collect()
 }
 
-fn summarize(db: &Connection, suite: TestSuite) -> Result<TestSuiteSummary> {
+fn summarize(db: &Connection, suite: TestSuite, limit: usize) -> Result<TestSuiteSummary> {
     let mut test_types = IndexMap::new();
     let mut test_cases = Vec::new();
     for case in suite.test_cases(db)? {
@@ -417,12 +481,13 @@ fn summarize(db: &Connection, suite: TestSuite) -> Result<TestSuiteSummary> {
         suite_id: suite.id,
         api_id: suite.api_id,
         baselines: baselines.collect(),
+        requires_variables: missing_variables(db, &suite)?,
         name: suite.name,
         description: suite.description,
         test_case_count: test_cases.len(),
         step_count: test_cases.iter().map(|case| case.step_count).sum(),
         test_types,
-        test_cases,
+        test_cases: (test_cases.len() <= limit).then_some(test_cases),
         created_at: suite.created_at,
     })
 }

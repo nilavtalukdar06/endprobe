@@ -255,6 +255,7 @@ table!(Environment in "environments" {
     name: String,
     base_url: String,
     is_active: bool,
+    is_protected: bool,
     created_at: Time,
 });
 

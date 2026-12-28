@@ -181,14 +181,14 @@ fn schemas_queries_and_tests() {
         "{error}"
     );
 
-    let queries = c.ok("generate_graphql_tests", this.clone());
+    let queries = c.drafts("generate_graphql_tests", this.clone());
     assert!(text(&queries["notes"][0]).contains("1 mutations"));
     c.fails(
         "generate_graphql_tests",
         json!({"api_id": api, "operations": ["nope"]}),
         "nope",
     );
-    let all = c.ok(
+    let all = c.drafts(
         "generate_graphql_tests",
         json!({"api_id": api, "include_mutations": true}),
     );

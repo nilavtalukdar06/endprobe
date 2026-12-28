@@ -97,14 +97,14 @@ fn upload_tests_are_generated_and_exported() {
     let c = Client::start(&root);
     let api = c.register("shop", &mock.url);
     c.ok("discover_api", json!({"api_id": api}));
-    let happy = c.ok(
+    let happy = c.drafts(
         "generate_test_cases",
         json!({"api_id": api, "endpoints": ["POST /photos"], "test_types": ["happy_path"]}),
     )["test_cases"]
         .take();
     let photo = &happy[0]["steps"][0]["request"]["body"]["photo"];
     assert_eq!(photo["$file"]["content"], "sample", "{happy}");
-    let edge = c.ok(
+    let edge = c.drafts(
         "generate_edge_cases",
         json!({"endpoint_id": happy[0]["steps"][0]["endpoint_id"]}),
     )["test_cases"]

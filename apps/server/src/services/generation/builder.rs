@@ -12,11 +12,86 @@ use crate::compat::{quote, text, truthy};
 use crate::models::{Level, Operator, Phase, TestType};
 use crate::schemas::{AssertionSpec, Params, RequestTemplate, StepSpec, TestCaseSpec};
 use crate::services::execution::multipart::{FILE, is_multipart};
+use crate::services::execution::templating::repeated;
 
 pub static PATH_PARAMETER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{([^{}]+)\}").unwrap());
 static LOGIN_PATH: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(?:(?:log|sign)[-_]?in|tokens?|sessions?|authenticate)$").unwrap()
 });
+
+static SIGN_OUT_PATH: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(?:log|sign)[-_]?(?:out|off)$").unwrap());
+static UNIQUE_NAME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(?:user_?name|login|handle|nick_?name|slug|sku|sub_?domain|code|reference|external_?id)$")
+        .unwrap()
+});
+static TITLE_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(?:^|_)(?:name|title|label|key)$|Name$").unwrap());
+const PASSWORD: &str = "Passw0rd!2025";
+const UNIQUE_LENGTH: u64 = 12;
+const EMAIL_LENGTH: u64 = 24;
+
+pub fn is_sign_out(context: &EndpointContext) -> bool {
+    let path = context.operation.path.trim_end_matches('/');
+    SIGN_OUT_PATH.is_match(path)
+}
+
+fn is_email(name: &str, schema: &Schema) -> bool {
+    schema.get("format").is_some_and(|format| format == "email")
+        || !schema.contains_key("format") && name.to_lowercase().ends_with("email")
+}
+
+pub fn is_unique(name: &str, schema: &Schema, has_conflicts: bool) -> bool {
+    let is_plain = !["enum", "const", "format"]
+        .iter()
+        .any(|key| schema.contains_key(*key));
+    let named = UNIQUE_NAME.is_match(name) || has_conflicts && TITLE_NAME.is_match(name);
+    schema_type(schema) == Some("string") && (is_email(name, schema) || is_plain && named)
+}
+
+fn unique_value(name: &str, schema: &Schema, has_conflicts: bool) -> Option<Value> {
+    if !is_unique(name, schema, has_conflicts) {
+        return None;
+    }
+    let limit = |key: &str| schema.get(key).and_then(Value::as_u64);
+    let most = limit("maxLength").unwrap_or(u64::MAX);
+    if is_email(name, schema) {
+        return (most >= EMAIL_LENGTH).then(|| "{{$email}}".into());
+    }
+    if let Some(pattern) = schema.get("pattern").and_then(Value::as_str)
+        && !Regex::new(pattern).is_ok_and(|pattern| pattern.is_match("t3f9a1b2c3d4"))
+    {
+        return None;
+    }
+    let least = limit("minLength").unwrap_or(0);
+    let size = UNIQUE_LENGTH.max(least).min(most);
+    Some(match size {
+        UNIQUE_LENGTH => "{{$unique}}".into(),
+        size => format!("{{{{$unique:{size}}}}}").into(),
+    })
+}
+
+fn fill_in(body: &mut Value, schema: &Schema, has_conflicts: bool) {
+    for (name, value) in body.as_object_mut().into_iter().flatten() {
+        let property = property(schema, name);
+        if value.is_object() {
+            fill_in(value, &property, has_conflicts);
+        } else if let Some(unique) = unique_value(name, &property, has_conflicts) {
+            *value = unique;
+        } else if name.to_lowercase().contains("password") && declared_value(&property).is_none() {
+            let limit = |key: &str| property.get(key).and_then(Value::as_u64);
+            let least = limit("minLength").unwrap_or(0);
+            let known = PASSWORD.len() as u64;
+            if limit("maxLength").is_none_or(|most| most >= known.max(least)) {
+                *value = format!("{PASSWORD}{}", repeated(least.saturating_sub(known))).into();
+            }
+        }
+    }
+}
+
+pub fn has_conflicts(context: &EndpointContext) -> bool {
+    context.operation.response_schema.contains_key("409")
+}
 
 pub fn is_credential(name: &str) -> bool {
     ["email", "username", "password"].contains(&name.to_lowercase().as_str())
@@ -148,6 +223,7 @@ pub fn build_baseline(context: &EndpointContext) -> Baseline<'_> {
                 if is_multipart(media) {
                     add_files(&mut baseline.body, &flat);
                 }
+                fill_in(&mut baseline.body, &flat, has_conflicts(context));
                 baseline.body_schema = Some(flat);
             }
             if is_form {

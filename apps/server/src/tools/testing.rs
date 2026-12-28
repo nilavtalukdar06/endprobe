@@ -2,22 +2,22 @@ use serde_json::{Map, Value};
 
 use super::registry::{Arguments, Registry};
 use super::{adds, destroys, read_only};
+use crate::bail;
 use crate::db::{read, write};
 use crate::error::Result;
 use crate::models::{Id, Level, Phase, TestType};
 use crate::schemas::{GeneratedTests, RETURNED_FIELDS, StepSpec, TestCaseInput, TestCaseSpec};
-use crate::services::generation::builder::happy_path_cases;
+use crate::services::generation::builder::{build_baseline, happy_path_cases, is_sign_out};
 use crate::services::generation::context::{
     EndpointContext, load_context, load_contexts, select_contexts,
 };
-use crate::services::generation::drafts::{recall, remember};
+use crate::services::generation::creators::with_records;
+use crate::services::generation::drafts::{details, recall, remember, required_variables};
 use crate::services::generation::edge_cases::edge_cases;
 use crate::services::generation::security_tests::security_cases;
 use crate::services::generation::workflows::build_workflow;
 use crate::services::suites::CaseChanges;
 use crate::services::{coverage, suites};
-
-const MAX_CASES: usize = 60;
 
 arguments! {
     struct GenerateCases {
@@ -45,6 +45,24 @@ arguments! {
     struct OneApi {
         #[schemars(description = "ID of a registered API")]
         api_id: Id,
+    }
+
+    struct ShowGenerated {
+        #[schemars(description = "batch_id or draft_id strings")]
+        #[schemars(length(min = 1))]
+        ids: Vec<String>,
+        #[serde(default)]
+        offset: usize,
+        #[serde(default = "ten")]
+        #[schemars(range(min = 1, max = 100))]
+        limit: usize,
+    }
+
+    struct ListSuites {
+        #[schemars(description = "ID of a registered API")]
+        api_id: Id,
+        #[schemars(description = "Only this suite, with all of its test cases")]
+        suite_id: Option<Id>,
     }
 
     struct OneCase {
@@ -78,9 +96,14 @@ arguments! {
 struct SaveSuite {
     #[schemars(description = "Suite name, unique for the API")]
     name: String,
-    #[schemars(description = "draft_id strings of generated cases, or full test cases")]
+    #[schemars(
+        description = "batch_id or draft_id strings of generated cases, or full test cases"
+    )]
     #[schemars(length(min = 1))]
     test_cases: Vec<TestCaseInput>,
+    #[schemars(description = "draft_id strings to leave out of a batch")]
+    #[serde(default)]
+    exclude: Vec<String>,
 }
 
 impl Arguments for SaveSuite {
@@ -94,9 +117,14 @@ impl Arguments for SaveSuite {
 struct AddCases {
     #[schemars(description = "Suite ID from list_test_suites")]
     suite_id: Id,
-    #[schemars(description = "draft_id strings of generated cases, or full test cases")]
+    #[schemars(
+        description = "batch_id or draft_id strings of generated cases, or full test cases"
+    )]
     #[schemars(length(min = 1))]
     test_cases: Vec<TestCaseInput>,
+    #[schemars(description = "draft_id strings to leave out of a batch")]
+    #[serde(default)]
+    exclude: Vec<String>,
 }
 
 impl Arguments for AddCases {
@@ -114,26 +142,72 @@ fn drop_returned_fields(arguments: &mut Map<String, Value>) {
     }
 }
 
-fn resolve(cases: Vec<TestCaseInput>) -> Result<Vec<TestCaseSpec>> {
-    let resolved = cases.into_iter().map(|case| match case {
-        TestCaseInput::Draft(draft_id) => recall(&draft_id),
-        TestCaseInput::Spec(spec) => Ok(*spec),
-    });
-    resolved.collect()
+fn ten() -> usize {
+    10
 }
 
-fn generate(targets: &[EndpointContext], test_types: &[TestType]) -> GeneratedTests {
+fn resolve(cases: Vec<TestCaseInput>, exclude: &[String]) -> Result<Vec<TestCaseSpec>> {
+    let mut resolved = Vec::new();
+    for case in cases {
+        match case {
+            TestCaseInput::Draft(id) => {
+                let drafts = recall(&id)?.into_iter();
+                let kept = drafts.filter(|(draft_id, _)| !exclude.contains(draft_id));
+                resolved.extend(kept.map(|(_, case)| case));
+            }
+            TestCaseInput::Spec(spec) => resolved.push(*spec),
+        }
+    }
+    if resolved.is_empty() {
+        bail!("Nothing is left to save after exclude");
+    }
+    Ok(resolved)
+}
+
+fn sign_out_case(
+    target: &EndpointContext,
+    all: &[EndpointContext],
+    notes: &mut Vec<String>,
+) -> Result<TestCaseSpec> {
+    let mut case = happy_path_cases(target).remove(0);
+    match all
+        .iter()
+        .find(|context| build_baseline(context).is_login())
+    {
+        Some(login) => {
+            let steps = format!("{}\n{}", login.label(), target.label());
+            case.steps = build_workflow(&steps, all)?.0.steps;
+        }
+        None => notes.push(format!(
+            "{} ends the session of the configured login; run it last, or sign in first",
+            target.label()
+        )),
+    }
+    Ok(case)
+}
+
+fn generate(
+    all: &[EndpointContext],
+    targets: &[&EndpointContext],
+    test_types: &[TestType],
+) -> Result<GeneratedTests> {
     let mut cases = Vec::new();
     let mut notes = Vec::new();
     for (index, test_type) in test_types.iter().enumerate() {
         if test_types[..index].contains(test_type) {
             continue;
         }
-        cases.extend(targets.iter().flat_map(|target| match test_type {
-            TestType::HappyPath => happy_path_cases(target),
-            TestType::EdgeCase => edge_cases(target),
-            TestType::Security => security_cases(target),
-        }));
+        for target in targets {
+            let made = match test_type {
+                TestType::HappyPath if is_sign_out(target) => {
+                    vec![sign_out_case(target, all, &mut notes)?]
+                }
+                TestType::HappyPath => happy_path_cases(target),
+                TestType::EdgeCase => edge_cases(target),
+                TestType::Security => security_cases(target),
+            };
+            cases.extend(made.into_iter().map(|case| with_records(case, target, all)));
+        }
     }
     if test_types.contains(&TestType::Security) {
         let public: Vec<_> = targets
@@ -148,29 +222,34 @@ fn generate(targets: &[EndpointContext], test_types: &[TestType]) -> GeneratedTe
             ));
         }
     }
-    if cases.len() > MAX_CASES {
-        notes.push(format!(
-            "Returned {MAX_CASES} of {} cases; ask for fewer endpoints or test types to get the \
-             rest",
-            cases.len()
-        ));
-        cases.truncate(MAX_CASES);
-    }
+    let ends_something = |case: &TestCaseSpec| {
+        let last = case.steps.last().and_then(|step| step.endpoint_id);
+        let target = targets.iter().find(|t| Some(t.endpoint_id) == last);
+        target.is_some_and(|t| t.operation.method == "DELETE" || is_sign_out(t))
+    };
     cases.sort_by_key(|case| {
-        case.test_type == TestType::HappyPath && case.steps[0].request.method == "DELETE"
+        let is_shared = case.steps.len() == 1 || !required_variables(&case.steps).is_empty();
+        case.test_type == TestType::HappyPath && is_shared && ends_something(case)
     });
-    GeneratedTests {
-        api_id: targets[0].api_id,
-        test_cases: remember(cases),
-        notes,
-    }
+    Ok(remember(targets[0].api_id, cases, notes))
+}
+
+fn generate_for_one(
+    db: &rusqlite::Connection,
+    endpoint_id: Id,
+    test_type: TestType,
+) -> Result<GeneratedTests> {
+    let target = load_context(db, endpoint_id)?;
+    let all = load_contexts(db, target.api_id)?;
+    generate(&all, &[&target], &[test_type])
 }
 
 pub fn register(tools: &mut Registry) {
     tools.tool(
         "generate_test_cases",
-        "Generate test cases for endpoints. Nothing is saved or sent; save the ones to keep with \
-         save_test_suite.",
+        "Generate test cases for endpoints, one line each. Cases create the records they need. \
+         Nothing is saved or sent; get_generated_tests shows full cases, and save_test_suite takes \
+         the batch_id.",
         read_only(),
         |GenerateCases {
              api_id,
@@ -179,7 +258,8 @@ pub fn register(tools: &mut Registry) {
          }| {
             read(|db| {
                 let targets = select_contexts(load_contexts(db, api_id)?, &endpoints)?;
-                Ok(generate(&targets, &test_types))
+                let all = load_contexts(db, api_id)?;
+                generate(&all, &targets.iter().collect::<Vec<_>>(), &test_types)
             })
         },
     );
@@ -188,12 +268,7 @@ pub fn register(tools: &mut Registry) {
         "Generate boundary and invalid-input test cases for one endpoint.",
         read_only(),
         |OneEndpoint { endpoint_id }| {
-            read(|db| {
-                Ok(generate(
-                    &[load_context(db, endpoint_id)?],
-                    &[TestType::EdgeCase],
-                ))
-            })
+            read(|db| generate_for_one(db, endpoint_id, TestType::EdgeCase))
         },
     );
     tools.tool(
@@ -201,12 +276,7 @@ pub fn register(tools: &mut Registry) {
         "Generate authentication and authorization test cases for one endpoint.",
         read_only(),
         |OneEndpoint { endpoint_id }| {
-            read(|db| {
-                Ok(generate(
-                    &[load_context(db, endpoint_id)?],
-                    &[TestType::Security],
-                ))
-            })
+            read(|db| generate_for_one(db, endpoint_id, TestType::Security))
         },
     );
     tools.tool(
@@ -221,20 +291,26 @@ pub fn register(tools: &mut Registry) {
             read(|db| {
                 let contexts = load_contexts(db, api_id)?;
                 let (case, notes) = build_workflow(&workflow_description, &contexts)?;
-                Ok(GeneratedTests {
-                    api_id,
-                    test_cases: remember(vec![case]),
-                    notes,
-                })
+                Ok(remember(api_id, vec![case], notes))
             })
         },
+    );
+    tools.tool(
+        "get_generated_tests",
+        "Show generated cases that are not saved yet in full: requests, assertions and extractions.",
+        read_only(),
+        |ShowGenerated { ids, offset, limit }| details(&ids, offset, limit),
     );
     tools.tool(
         "save_test_suite",
         "Save test cases as a suite. All must belong to one API.",
         adds(),
-        |SaveSuite { name, test_cases }| {
-            let cases = resolve(test_cases)?;
+        |SaveSuite {
+             name,
+             test_cases,
+             exclude,
+         }| {
+            let cases = resolve(test_cases, &exclude)?;
             write(|db| suites::save_test_suite(db, &name, &cases))
         },
     );
@@ -242,7 +318,7 @@ pub fn register(tools: &mut Registry) {
         "list_test_suites",
         "List an API's saved test suites.",
         read_only(),
-        |OneApi { api_id }| read(|db| suites::list_test_suites(db, api_id)),
+        |ListSuites { api_id, suite_id }| read(|db| suites::list_test_suites(db, api_id, suite_id)),
     );
     tools.tool(
         "add_test_cases",
@@ -251,8 +327,9 @@ pub fn register(tools: &mut Registry) {
         |AddCases {
              suite_id,
              test_cases,
+             exclude,
          }| {
-            let cases = resolve(test_cases)?;
+            let cases = resolve(test_cases, &exclude)?;
             write(|db| suites::add_test_cases(db, suite_id, &cases))
         },
     );
@@ -290,6 +367,13 @@ pub fn register(tools: &mut Registry) {
             };
             write(|db| suites::update_test_case(db, test_case_id, changes))
         },
+    );
+    tools.tool(
+        "delete_test_case",
+        "Permanently delete one test case with its past results. To only leave it out of runs, set \
+         is_enabled to false with update_test_case.",
+        destroys(),
+        |OneCase { test_case_id }| write(|db| suites::delete_test_case(db, test_case_id)),
     );
     tools.tool(
         "delete_test_suite",
