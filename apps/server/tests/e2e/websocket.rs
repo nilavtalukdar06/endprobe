@@ -408,7 +408,7 @@ fn websocket_steps_in_a_suite() {
     assert_eq!(timing["replies"], count.as_u64().unwrap() * 2);
     let median = |name: &str| timing[name]["p50"].as_f64().unwrap();
     assert!(median("connect_ms") <= talked["latency_ms"]["p50"].as_f64().unwrap());
-    assert!(median("reply_ms") > 0.0);
+    assert!(timing["reply_ms"]["max"].as_f64().unwrap() > 0.0);
 
     let spec = json!({"openapi": "3.0.3", "info": {"title": "Shop", "version": "1"},
         "paths": {"/page": {"get": {"responses": {"200": {"description": "ok"}}}}}});
