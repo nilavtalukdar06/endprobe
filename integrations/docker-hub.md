@@ -39,7 +39,7 @@ docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4
 | Tag       | What it is                        |
 | --------- | --------------------------------- |
 | `latest`  | The newest release                |
-| `0.4.0`   | One release, which never changes  |
+| `0.1.0`   | One release, which never changes  |
 
 Images are for amd64 and arm64.
 

@@ -1,6 +1,6 @@
 {
   "name": "endprobe",
-  "version": "0.4.0",
+  "version": "0.1.0",
   "description": "Discover, test, load test and mock REST, GraphQL and WebSocket APIs",
   "mcpServers": {
     "endprobe": {
