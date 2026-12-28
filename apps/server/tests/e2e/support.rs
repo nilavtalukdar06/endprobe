@@ -5,6 +5,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -66,6 +67,14 @@ pub fn server(root: &Path) -> Command {
     command
 }
 
+pub fn tool_definitions() -> &'static Value {
+    static TOOLS: OnceLock<Value> = OnceLock::new();
+    TOOLS.get_or_init(|| {
+        let shown = server(&std::env::temp_dir()).arg("tools").output().unwrap();
+        serde_json::from_slice(&shown.stdout).unwrap()
+    })
+}
+
 pub struct Client {
     child: Child,
     stdin: Option<ChildStdin>,
@@ -113,7 +122,7 @@ impl Client {
                    "clientInfo": {"name": "tests", "version": "1"}}),
         );
         client.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
-        client.outputs = list(&client.request("tools/list", json!({}))["tools"])
+        client.outputs = list(tool_definitions())
             .iter()
             .map(|tool| {
                 let validator = jsonschema::validator_for(&tool["outputSchema"]).unwrap();
