@@ -85,14 +85,14 @@ const areas = [
     description:
       "Send single requests, and manage the credentials and variables they use.",
     tools:
-      "execute_request execute_batch_requests configure_auth set_request_variables delete_request_variable extract_response_variables get_execution_details",
+      "execute_request execute_batch_requests execute_websocket configure_auth set_request_variables delete_request_variable extract_response_variables get_execution_details",
   },
   {
     slug: "graphql",
     title: "GraphQL",
     description: "Read a GraphQL schema, send queries and generate tests.",
     tools:
-      "discover_graphql_schema list_graphql_operations execute_graphql generate_graphql_tests",
+      "discover_graphql_schema list_graphql_operations execute_graphql execute_graphql_subscription generate_graphql_tests",
   },
   {
     slug: "writing-tests",

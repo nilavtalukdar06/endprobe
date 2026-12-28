@@ -1,6 +1,6 @@
 ---
 name: endprobe
-description: Test a backend API with Endprobe. Use when asked to discover, test, load test or mock a REST or GraphQL API, generate or run API tests, receive webhooks, explain API test failures, or find API regressions, and no more specific Endprobe skill fits.
+description: Test a backend API with Endprobe. Use when asked to discover, test, load test or mock a REST, GraphQL or WebSocket API, generate or run API tests, receive webhooks, explain API test failures, or find API regressions, and no more specific Endprobe skill fits.
 ---
 
 # Endprobe
@@ -19,12 +19,13 @@ Without a request, call `list_apis`, say what is registered, and offer the jobs 
 | Test endpoints or changes | `generate_test_cases`, `save_test_suite`, `run_test_suite` |
 | Check access control | `generate_security_tests` |
 | Measure under load | `run_load_test` |
+| Test live connections | `execute_websocket`, `execute_graphql_subscription` |
 | Stand in for an API | `create_mock_server`, `set_mock_response` |
 | Receive or replay webhooks | `create_webhook`, `wait_for_webhook`, `replay_webhook` |
 | Explain a failure | `analyze_failure`, `get_failure_details` |
 | Compare with a good run | `create_baseline`, `detect_regressions` |
 
-If there is a skill or prompt for the job, such as `setup`, `test`, `security`, `load`, `mock`, `webhooks`, `debug` or `regressions`, follow it.
+If there is a skill or prompt for the job, such as `setup`, `test`, `security`, `load`, `websocket`, `mock`, `webhooks`, `debug` or `regressions`, follow it.
 
 Rules for every job:
 

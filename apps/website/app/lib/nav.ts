@@ -90,6 +90,7 @@ export const docGroups: DocGroup[] = [
       },
       { slug: "testing/running-tests", title: "Running Tests", icon: "play" },
       { slug: "testing/graphql", title: "GraphQL", icon: "braces" },
+      { slug: "testing/websockets", title: "WebSockets", icon: "plugs" },
       { slug: "testing/load-testing", title: "Load Testing", icon: "gauge" },
       { slug: "testing/mock-servers", title: "Mock Servers", icon: "stack" },
       { slug: "testing/webhooks", title: "Webhooks", icon: "send" },

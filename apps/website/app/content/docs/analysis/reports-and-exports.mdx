@@ -24,6 +24,8 @@ JUnit XML is understood by most CI systems. The server itself has no schedule an
 
 The exported collection includes your assertions as Postman tests. **Secrets are never exported.** They become empty variables, which the result lists so that you can fill them in.
 
+WebSocket steps are left out, because this format cannot hold them. The result names each one.
+
 You can run the collection in Postman, or from a terminal with [Newman](https://github.com/postmanlabs/newman):
 
 ```sh
