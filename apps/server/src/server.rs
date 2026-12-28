@@ -95,7 +95,7 @@ impl ServerHandler for Server {
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> std::result::Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(self.tools.definitions()))
+        Ok(ListToolsResult::with_all_items(self.tools.published()))
     }
 
     async fn list_prompts(

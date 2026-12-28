@@ -49,7 +49,7 @@ Other clients are under [Installation](#installation).
 - [Commands](#commands)
 - [Quick start](#quick-start)
 - [Writing and running tests](#writing-and-running-tests)
-- [Mock servers and webhooks](#mock-servers-and-webhooks)
+- [Mock servers, webhooks and emails](#mock-servers-webhooks-and-emails)
 - [Tool reference](#tool-reference)
 - [Configuration](#configuration)
 - [Data and backups](#data-and-backups)
