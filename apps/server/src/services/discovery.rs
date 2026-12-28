@@ -61,6 +61,7 @@ pub fn sign_in(api_id: Id, url: &str) -> std::result::Result<Option<Signed>, Net
             return Ok(None);
         }
         let spec = RequestSpec {
+            websocket: None,
             method: "GET".into(),
             url: url.into(),
             headers: None,

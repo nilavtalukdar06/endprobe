@@ -5,6 +5,9 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use serde_json::{Map, Value, json};
+use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
+use tokio_tungstenite::tungstenite::protocol::{CloseFrame, Role};
+use tokio_tungstenite::tungstenite::{Message, WebSocket};
 use url::form_urlencoded;
 
 #[derive(Clone, Debug)]
@@ -76,10 +79,52 @@ pub fn pairs(encoded: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+pub struct Socket(WebSocket<TcpStream>);
+
+impl Socket {
+    pub fn send(&mut self, message: Value) {
+        let text = match message {
+            Value::String(text) => text,
+            other => other.to_string(),
+        };
+        let _ = self.0.send(Message::text(text));
+    }
+
+    pub fn send_bytes(&mut self, bytes: &[u8]) {
+        let _ = self.0.send(Message::binary(bytes.to_vec()));
+    }
+
+    pub fn read(&mut self) -> Option<Message> {
+        self.0.read().ok()
+    }
+
+    pub fn read_json(&mut self) -> Option<Value> {
+        loop {
+            match self.0.read().ok()? {
+                Message::Text(text) => return serde_json::from_str(&text).ok(),
+                Message::Close(_) => return None,
+                _ => {}
+            }
+        }
+    }
+
+    pub fn close(&mut self, code: u16, reason: &str) {
+        let reason = reason.to_string().into();
+        let _ = self.0.close(Some(CloseFrame {
+            code: code.into(),
+            reason,
+        }));
+        while self.0.read().is_ok() {}
+    }
+}
+
+type Talk = Box<dyn FnOnce(Socket) + Send>;
+
 pub struct Response {
     status: u16,
     headers: Vec<(String, String)>,
     body: Vec<u8>,
+    talk: Option<Talk>,
 }
 
 impl Response {
@@ -88,6 +133,7 @@ impl Response {
             status,
             headers: vec![("Content-Type".into(), content_type.into())],
             body: body.into(),
+            talk: None,
         }
     }
 
@@ -100,7 +146,17 @@ impl Response {
             status,
             headers: Vec::new(),
             body: Vec::new(),
+            talk: None,
         }
+    }
+
+    pub fn websocket(request: &Request, talk: impl FnOnce(Socket) + Send + 'static) -> Response {
+        let key = request.header("sec-websocket-key").unwrap_or_default();
+        let mut response = Response::empty(101)
+            .header("Upgrade", "websocket")
+            .header("Sec-WebSocket-Accept", &derive_accept_key(key.as_bytes()));
+        response.talk = Some(Box::new(talk));
+        response
     }
 
     pub fn header(mut self, name: &str, value: &str) -> Response {
@@ -109,7 +165,13 @@ impl Response {
     }
 
     fn write(&self, mut stream: &TcpStream, keep_alive: bool) -> std::io::Result<()> {
-        let connection = if keep_alive { "keep-alive" } else { "close" };
+        let connection = if self.status == 101 {
+            "Upgrade"
+        } else if keep_alive {
+            "keep-alive"
+        } else {
+            "close"
+        };
         let mut head = format!(
             "HTTP/1.1 {} Mock\r\nConnection: {connection}\r\n",
             self.status
@@ -117,7 +179,7 @@ impl Response {
         for (name, value) in &self.headers {
             head += &format!("{name}: {value}\r\n");
         }
-        if self.status != 204 {
+        if self.status != 204 && self.status != 101 {
             head += &format!("Content-Length: {}\r\n", self.body.len());
         }
         stream.write_all(head.as_bytes())?;
@@ -159,7 +221,13 @@ impl Mock {
                 thread::spawn(move || {
                     while let Some(request) = Request::read(&stream) {
                         requests.lock().unwrap().push(request.clone());
-                        let sent = handler(&request).write(&stream, keep_alive);
+                        let response = handler(&request);
+                        let sent = response.write(&stream, keep_alive);
+                        if let Some(talk) = response.talk {
+                            let role = Role::Server;
+                            talk(Socket(WebSocket::from_raw_socket(stream, role, None)));
+                            break;
+                        }
                         if !keep_alive || sent.is_err() {
                             break;
                         }

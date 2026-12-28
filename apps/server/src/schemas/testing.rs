@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::execution::{strings_schema, yes};
-use super::{BaselineSummary, Params, Strings};
+use super::{BaselineSummary, Params, Strings, WebSocketScript};
 use crate::models::{Id, Level, Operator, Phase, TestType, Time};
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
@@ -45,6 +45,11 @@ pub struct RequestTemplate {
     pub body: Value,
     #[serde(default = "yes")]
     pub use_auth: bool,
+    #[schemars(
+        description = "Open a WebSocket at url and follow a script, with method GET and no body. Assert on body.replies[n] (the message that met the nth expect), body.messages[n].data and body.close_code; status is 101 once connected"
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub websocket: Option<WebSocketScript>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]

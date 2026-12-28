@@ -174,6 +174,7 @@ mod tests {
             duration_ms: Some(12),
             latency_ms: Some(12.0),
             error: None,
+            conversation: None,
             response: Response {
                 headers: json!({"x-a": "1"}).as_object().unwrap().clone(),
                 body: r#"{"n": 1.0, "t": true, "s": "abc", "l": [1, "x"], "z": null}"#.into(),

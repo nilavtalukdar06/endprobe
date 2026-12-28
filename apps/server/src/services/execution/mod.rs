@@ -7,6 +7,7 @@ pub mod redaction;
 pub mod runner;
 pub mod send;
 pub mod templating;
+pub mod websocket;
 
 use std::collections::{BTreeSet, HashMap};
 

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use rmcp::model::ToolAnnotations;
 use serde_json::{Map, Value};
 
@@ -5,8 +7,8 @@ use super::registry::Registry;
 use super::{read_only, sends};
 use crate::db::read;
 use crate::models::Id;
-use crate::schemas::{Strings, optional_strings};
-use crate::services::graphql::{self, Query};
+use crate::schemas::{SideRequest, Strings, optional_strings};
+use crate::services::graphql::{self, Query, Subscription};
 
 arguments! {
     struct DiscoverGraphql {
@@ -51,10 +53,40 @@ arguments! {
         use_auth: bool,
     }
 
+    struct ExecuteSubscription {
+        #[schemars(description = "ID of a registered API")]
+        api_id: Id,
+        #[schemars(description = "GraphQL subscription")]
+        query: String,
+        variables: Option<Map<String, Value>>,
+        #[schemars(description = "Which operation to run, if the query holds several")]
+        operation_name: Option<String>,
+        #[schemars(description = "Payload of connection_init, where many servers expect the token, e.g. {\"Authorization\": \"Bearer {{auth_token}}\"}")]
+        connection_params: Option<Map<String, Value>>,
+        #[schemars(description = "HTTP request to send once subscribed, to cause the event")]
+        #[serde(default)]
+        trigger: Option<SideRequest>,
+        #[schemars(description = "How many events to wait for")]
+        #[schemars(range(min = 1, max = 100))]
+        #[serde(default = "one")]
+        events: usize,
+        #[schemars(description = "Path of the WebSocket endpoint; default is the discovered GraphQL one")]
+        path: Option<String>,
+        #[serde(default)]
+        #[schemars(schema_with = "optional_strings")]
+        headers: Option<Strings>,
+        #[schemars(description = "False connects without configured auth")]
+        #[serde(default = "crate::schemas::yes")]
+        use_auth: bool,
+        #[schemars(range(min = 1, max = 300_000))]
+        #[serde(default = "ten_seconds")]
+        timeout_ms: u64,
+    }
+
     struct GenerateGraphql {
         #[schemars(description = "ID of a registered API")]
         api_id: Id,
-        #[schemars(description = "Names of queries and mutations; default is every query")]
+        #[schemars(description = "Names of queries, mutations and subscriptions; default is every query")]
         #[serde(default)]
         operations: Vec<String>,
         #[schemars(description = "Also cover every mutation, when operations is empty")]
@@ -67,6 +99,14 @@ arguments! {
 
 fn fifty() -> usize {
     50
+}
+
+fn one() -> usize {
+    1
+}
+
+fn ten_seconds() -> u64 {
+    10_000
 }
 
 pub fn register(tools: &mut Registry) {
@@ -86,7 +126,8 @@ pub fn register(tools: &mut Registry) {
     );
     tools.tool(
         "list_graphql_operations",
-        "List a GraphQL API's queries and mutations, with arguments and an example of each.",
+        "List a GraphQL API's queries, mutations and subscriptions, with arguments and an example \
+         of each.",
         read_only(),
         |ListOperations {
              api_id,
@@ -135,8 +176,45 @@ pub fn register(tools: &mut Registry) {
         },
     );
     tools.tool(
+        "execute_graphql_subscription",
+        "Subscribe over a WebSocket (graphql-transport-ws), wait for events and close. Use trigger \
+         to cause an event while subscribed.",
+        sends(),
+        |ExecuteSubscription {
+             api_id,
+             query,
+             variables,
+             operation_name,
+             connection_params,
+             trigger,
+             events,
+             path,
+             headers,
+             use_auth,
+             timeout_ms,
+         }| {
+            graphql::subscribe(
+                api_id,
+                Subscription {
+                    query: Query {
+                        path,
+                        query,
+                        variables,
+                        operation_name,
+                        headers,
+                        use_auth,
+                    },
+                    connection_params,
+                    trigger,
+                    events,
+                    timeout: Duration::from_millis(timeout_ms),
+                },
+            )
+        },
+    );
+    tools.tool(
         "generate_graphql_tests",
-        "Generate test cases for GraphQL queries: valid calls, missing arguments and wrong types. \
+        "Generate test cases for GraphQL operations: valid calls, missing arguments and wrong types. \
          Nothing is saved or sent; save the ones to keep with save_test_suite.",
         read_only(),
         |GenerateGraphql {

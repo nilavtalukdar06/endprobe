@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use super::auth::{OAuth2, fetch_oauth2_token};
 use super::prepare::PreparedRequest;
+use super::websocket::{Timing, to_http};
 use crate::server::network;
 use crate::services::background::lock;
 use crate::services::http::{NetworkError, client, header_map, read_body};
@@ -33,6 +34,7 @@ pub struct Outcome {
     pub duration_ms: Option<i64>,
     pub latency_ms: Option<f64>,
     pub error: Option<String>,
+    pub conversation: Option<Timing>,
 }
 
 pub struct Sending<'a> {
@@ -82,16 +84,13 @@ pub fn send_request(prepared: &mut PreparedRequest, timeout: Duration) -> Outcom
 
 pub fn send_with(prepared: &mut PreparedRequest, sending: &Sending<'_>) -> Outcome {
     let mut outcome = Outcome::default();
-    if let Some(credentials) = &prepared.oauth2 {
+    if let Some(credentials) = prepared.oauth2_in_use() {
         let token = match sending.token {
             Some(shared) => shared.get(credentials, sending.timeout),
             None => fetch_oauth2_token(credentials, sending.timeout),
         };
         match token {
-            Ok(token) => {
-                prepared.set_header("Authorization", format!("Bearer {token}"));
-                prepared.secrets.insert(token);
-            }
+            Ok(token) => prepared.use_token(token),
             Err(error) => {
                 outcome.error = Some(error.to_string());
                 return outcome;
@@ -103,13 +102,44 @@ pub fn send_with(prepared: &mut PreparedRequest, sending: &Sending<'_>) -> Outco
         outcome.error = Some(error.to_string());
     }
     let elapsed = started.elapsed().as_secs_f64() * 1000.0;
-    outcome.latency_ms = Some(elapsed);
+    let elapsed = *outcome.latency_ms.get_or_insert(elapsed);
     outcome.duration_ms = Some(elapsed.round() as i64);
     outcome
 }
 
 async fn exchange(
     prepared: &PreparedRequest,
+    sending: &Sending<'_>,
+    outcome: &mut Outcome,
+) -> Result<(), NetworkError> {
+    let client = match sending.client {
+        Some(client) => client.clone(),
+        None => client(sending.timeout, 0)?,
+    };
+    let Some(conversation) = &prepared.websocket else {
+        return exchange_http(prepared, &client, sending, outcome).await;
+    };
+    let started = Instant::now();
+    let headers = prepared
+        .headers
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()));
+    let mut headers = header_map(headers)?;
+    let key = conversation.open(&mut headers)?;
+    let url = to_http(&prepared.url).unwrap_or_else(|| prepared.url.clone());
+    let response = client.get(url).headers(headers).send().await?;
+    note_head(&response, outcome);
+    if response.status().is_client_error() || response.status().is_server_error() {
+        return note_body(response, started + sending.timeout, sending, outcome).await;
+    }
+    conversation
+        .hold(response, &key, started, &client, sending, outcome)
+        .await
+}
+
+pub async fn exchange_http(
+    prepared: &PreparedRequest,
+    client: &Client,
     sending: &Sending<'_>,
     outcome: &mut Outcome,
 ) -> Result<(), NetworkError> {
@@ -120,10 +150,6 @@ async fn exchange(
         .headers
         .iter()
         .map(|(name, value)| (name.as_str(), value.as_str()));
-    let client = match sending.client {
-        Some(client) => client.clone(),
-        None => client(sending.timeout, 0)?,
-    };
     let mut request = client
         .request(method, &prepared.url)
         .headers(header_map(headers)?);
@@ -138,10 +164,23 @@ async fn exchange(
     }
 
     let response = request.send().await?;
+    note_head(&response, outcome);
+    note_body(response, deadline, sending, outcome).await
+}
+
+fn note_head(response: &reqwest::Response, outcome: &mut Outcome) {
     outcome.status_code = Some(response.status().as_u16().into());
     outcome.response.headers = join_headers(response.headers());
     let host = response.url().host_str().unwrap_or_default().to_string();
     outcome.response.cookies = cookies(response.headers(), &host);
+}
+
+async fn note_body(
+    response: reqwest::Response,
+    deadline: Instant,
+    sending: &Sending<'_>,
+    outcome: &mut Outcome,
+) -> Result<(), NetworkError> {
     let content_type = response.headers().get(CONTENT_TYPE).map(header_text);
     let (body, truncated) = read_body(response, sending.max_body, Some(deadline)).await?;
     outcome.response.truncated = truncated;
