@@ -1,0 +1,83 @@
+---
+title: Mock Servers
+description: Stand in for an API that is not ready, or that should fail on request
+---
+
+A mock server answers like the API in an OpenAPI document. Use it to build a frontend before the backend exists, or to see how a client copes with errors.
+
+> Mock the shop API, and point my frontend's development settings at it.
+
+## Start the server
+
+Mock servers and [webhooks](/docs/testing/webhooks) must stay reachable when your client is closed, so they run in a second container. Start it once:
+
+```sh
+docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4010 -v endprobe-data:/data nilavtalukdar1/endprobe serve
+```
+
+It shares its data with the server that your client starts, so your agent controls it without any other setup. Only your own computer can reach it. Your agent gets this command from the tools and can run it for you.
+
+To remove it, run `docker rm -f endprobe-serve`. With a [native binary](/docs/installation#build-it-yourself), run `endprobe serve`.
+
+## Create a mock
+
+The API must be registered and [discovered](/docs/concepts/discovery). It does not have to be running: its document can come from a file or from text. Then `create_mock_server` returns a URL such as `http://localhost:4010/mock/shop`. Use it in place of the real base URL.
+
+| Setting             | What it does                                                     | Default             |
+| ------------------- | ---------------------------------------------------------------- | ------------------- |
+| `name`              | Part of the URL                                                  | From the API's name |
+| `stateful`          | Remembers records that are created, changed and deleted          | On                  |
+| `validate_requests` | Refuses requests that do not match the document                  | On                  |
+| `require_auth`      | Answers 401 without credentials where the document asks for them | On                  |
+
+Browsers may call a mock from any site, so a frontend on another port works.
+
+## What it answers
+
+- **Examples** from the document if it has them, or values that fit the schema
+- **Records:** a collection such as `/items` starts with one example, or with those in the document. What you create can be read, changed and deleted, and a missing ID gives 404
+- **Refusals** with a list of what is wrong, as status 422 if it is documented, or else 400
+- **401** without credentials. Any value is accepted
+
+Records are kept in memory, separately for each parent, such as each user's orders. `reset_mock_server` or a restart brings the first state back. This works for endpoints in the usual form, `/items` and `/items/{id}`, whose records have an ID. Other endpoints always give their example.
+
+## Choose a response
+
+`set_mock_response` decides what one endpoint answers:
+
+> Make the payment endpoint fail twice with a 503, then work again.
+
+> Let the product list take three seconds.
+
+| Setting           | Purpose                                                                    |
+| ----------------- | -------------------------------------------------------------------------- |
+| `path`            | A documented path such as `/items/{id}`, or one address such as `/items/7` |
+| `status_code`     | The status, 200 by default                                                 |
+| `body`, `headers` | What to send. Without a body, the documented one for the status            |
+| `delay_ms`        | Time to wait first, up to a minute                                         |
+| `times`           | Answer only this many requests, then go back to normal                     |
+
+A caller can also choose a documented status itself, for a single request, with the header `x-mock-status`:
+
+```sh
+curl -H "x-mock-status: 404" http://localhost:4010/mock/shop/items/1
+```
+
+## See the requests
+
+`list_received_requests` shows what the mock was sent, how it answered and why it refused a request. The newest 200 are kept, encrypted.
+
+## Reach it from a container
+
+An app in a container reaches the mock through `http://host.docker.internal:4010` with Docker Desktop. On Linux, that address does not lead to ports on `127.0.0.1`. Put both containers in one Docker network instead:
+
+```sh
+docker network create endprobe
+docker run -d --name endprobe-serve --restart unless-stopped --network endprobe -p 127.0.0.1:4010:4010 -v endprobe-data:/data nilavtalukdar1/endprobe serve
+```
+
+Containers in that network use `http://endprobe-serve:4010`.
+
+## What a mock does not show
+
+A client that works with the mock fits the document. Whether the real API fits it too is a separate question, which [generated tests](/docs/testing/generating-tests) answer.

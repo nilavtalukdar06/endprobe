@@ -16,22 +16,24 @@ It works with:
 
 [Choose an integration](/docs/integrations/overview) compares them.
 
-It is a single Rust program with an embedded SQLite database. There is no account, no hosted service and no open port.
+It is a single Rust program with an embedded SQLite database. There is no account and no hosted service.
 
 > [!WARNING]
 > Tests send real requests, including `POST`, `PUT` and `DELETE`. Point the server at a development or staging environment, not at production.
 
 ## What it does
 
-| Area                                                      | What you get                                                            |
-| --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [Discovery](/docs/concepts/discovery)                     | Endpoints and schemas from OpenAPI 3.x and Swagger 2.0, in JSON or YAML |
-| [Test generation](/docs/testing/generating-tests)         | Successful calls, edge cases, security checks and multi-step workflows  |
-| [Test runs](/docs/testing/running-tests)                  | Setup and cleanup phases, assertions, and values passed between steps   |
-| [Failure analysis](/docs/analysis/failures)               | Likely API defects, separated from mistakes in the test setup           |
-| [Regressions](/docs/analysis/regressions)                 | Differences from a saved baseline                                       |
-| [Reports and exports](/docs/analysis/reports-and-exports) | Markdown, JSON, JUnit XML and Postman v2.1                              |
-| [Secrets](/docs/operations/security)                      | Encrypted at rest and masked in results                                 |
+| Area                                                      | What you get                                                               |
+| --------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [Discovery](/docs/concepts/discovery)                     | Endpoints and schemas from OpenAPI 3.x and Swagger 2.0, in JSON or YAML    |
+| [Test generation](/docs/testing/generating-tests)         | Successful calls, edge cases, security checks and multi-step workflows     |
+| [Test runs](/docs/testing/running-tests)                  | Setup and cleanup phases, assertions, and values passed between steps      |
+| [Mock servers](/docs/testing/mock-servers)                | A stand-in for an API that is not ready, with errors and delays on request |
+| [Webhooks](/docs/testing/webhooks)                        | Webhooks received, checked and replayed on your computer                   |
+| [Failure analysis](/docs/analysis/failures)               | Likely API defects, separated from mistakes in the test setup              |
+| [Regressions](/docs/analysis/regressions)                 | Differences from a saved baseline                                          |
+| [Reports and exports](/docs/analysis/reports-and-exports) | Markdown, JSON, JUnit XML and Postman v2.1                                 |
+| [Secrets](/docs/operations/security)                      | Encrypted at rest and masked in results                                    |
 
 ## Who does what
 

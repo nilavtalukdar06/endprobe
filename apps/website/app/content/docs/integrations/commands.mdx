@@ -14,6 +14,8 @@ You can always ask in plain words. The commands start common jobs with instructi
 | `/endprobe:test`        | Generates, saves and runs tests for endpoints you name, or for your changes |
 | `/endprobe:security`    | Checks authentication and access to other users' data                       |
 | `/endprobe:load`        | Measures response times with several users, after you confirm the target    |
+| `/endprobe:mock`        | Runs a stand-in for an API, with errors and delays on request               |
+| `/endprobe:webhooks`    | Receives webhooks, checks what they contain and replays them                |
 | `/endprobe:debug`       | Explains a failing test and finds the cause in the code                     |
 | `/endprobe:regressions` | Saves a baseline, or compares with one                                      |
 
@@ -51,7 +53,7 @@ It does not change your code, run load tests unless you ask, or test a server th
 
 ## Prompts
 
-The server offers the same instructions as MCP prompts to every client: `endprobe`, `setup`, `test`, `security`, `load`, `debug` and `regressions`. Each takes one optional argument, `request`.
+The server offers the same instructions as MCP prompts to every client: `endprobe`, `setup`, `test`, `security`, `load`, `mock`, `webhooks`, `debug` and `regressions`. Each takes one optional argument, `request`.
 
 To hide them, set [`ENDPROBE_PROMPTS`](/docs/operations/configuration) to `off`. The plugins do that, because they bring the same instructions as skills.
 

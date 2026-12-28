@@ -60,7 +60,7 @@ export function HowItWorks() {
         Your agent starts the server when it needs it and talks to it over
         standard input and output. It is one Rust program with a database file.{" "}
         <strong className="font-medium text-foreground">
-          It opens no network port.
+          Your data stays on your computer.
         </strong>
       </p>
       <div className="mt-6 border border-line-strong bg-code p-5 sm:p-8">
@@ -80,7 +80,7 @@ export function HowItWorks() {
           <Node
             icon={<LogoMark className="size-4.5" />}
             title="Endprobe"
-            text="61 tools"
+            text="73 tools"
             className="border-foreground/30"
           />
           <Wire label="HTTP" />
@@ -299,7 +299,7 @@ const footer = [
   {
     title: "Project",
     links: [
-      ["All 61 Tools", "/tools"],
+      ["All 73 Tools", "/tools"],
       ["Contributing", "/docs/project/contributing"],
       ["Issues", site.issues],
     ],

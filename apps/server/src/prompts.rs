@@ -25,13 +25,15 @@ macro_rules! skills {
     };
 }
 
-static SKILLS: LazyLock<[Skill; 7]> = LazyLock::new(|| {
+static SKILLS: LazyLock<[Skill; 9]> = LazyLock::new(|| {
     skills![
         "endprobe",
         "setup",
         "test",
         "security",
         "load",
+        "mock",
+        "webhooks",
         "debug",
         "regressions",
     ]

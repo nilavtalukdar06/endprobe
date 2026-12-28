@@ -1,11 +1,11 @@
 <!-- Paste this into the overview of the Docker Hub repository. Short description: -->
-<!-- Lets AI coding agents discover, test and load test REST and GraphQL APIs -->
+<!-- Lets AI coding agents discover, test, load test and mock APIs -->
 
 # Endprobe
 
 An MCP server that lets AI coding agents test your backend API. It reads the API's
 OpenAPI document or GraphQL schema, generates tests, runs them, explains failures,
-measures load and finds regressions. It runs on your computer and needs no account.
+measures load and finds regressions. It also runs mock servers and receives webhooks. It runs on your computer and needs no account.
 
 ## Use it
 
@@ -26,12 +26,20 @@ docker run -i --rm --add-host=host.docker.internal:host-gateway -v endprobe-data
 files from your project, add `-v "$PWD":/workspace:ro`. An API on your computer is at
 `http://host.docker.internal:<port>`.
 
+## Mock servers and webhooks
+
+They need a second container that keeps running:
+
+```sh
+docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4010 -v endprobe-data:/data nilavtalukdar1/endprobe serve
+```
+
 ## Tags
 
 | Tag       | What it is                        |
 | --------- | --------------------------------- |
 | `latest`  | The newest release                |
-| `0.2.0`   | One release, which never changes  |
+| `0.3.0`   | One release, which never changes  |
 
 Images are for amd64 and arm64.
 

@@ -8,6 +8,8 @@ description: Environment variables, all optional
 | `ENDPROBE_DATA_DIR`   | Folder for the database, encryption key and reports                              | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
 | `ENDPROBE_FILES_DIR`  | Folder that spec files and uploads may be read from                              | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
 | `ENDPROBE_SECRET_KEY` | Fernet key that encrypts stored secrets                                          | Created in `.secret.key` in the data folder                                                                                                                      |
+| `ENDPROBE_LISTEN`     | Address for [`endprobe serve`](/docs/testing/mock-servers#start-the-server)      | `0.0.0.0:4010` in the Docker image. For a native binary, `127.0.0.1:4010`                                                                                        |
+| `ENDPROBE_PUBLIC_URL` | URL that others reach `endprobe serve` at                                        | `http://localhost:` and the port                                                                                                                                 |
 | `ENDPROBE_PROMPTS`    | Set to `off` to hide the server's [prompts](/docs/integrations/commands#prompts) | On                                                                                                                                                               |
 
 ## With a native binary
