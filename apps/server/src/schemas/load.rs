@@ -47,6 +47,18 @@ pub struct LoadStep {
     pub requests: usize,
     pub failed: usize,
     pub latency_ms: Option<Latency>,
+    #[schemars(description = "For a WebSocket step, whose latency_ms is the whole conversation.")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub websocket: Option<WebSocketLatency>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct WebSocketLatency {
+    #[schemars(description = "Time to open a connection.")]
+    pub connect_ms: Option<Latency>,
+    #[schemars(description = "Time from the last send or request to each expected message.")]
+    pub reply_ms: Option<Latency>,
+    pub replies: usize,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]

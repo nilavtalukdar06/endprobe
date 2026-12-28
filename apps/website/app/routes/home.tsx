@@ -77,7 +77,7 @@ export default function Home() {
           . It reads your OpenAPI document, writes the tests, runs them and
           explains what broke, with{" "}
           <strong className="font-medium text-foreground">
-            73 tools in one local server
+            75 tools in one local server
           </strong>
           .
         </p>

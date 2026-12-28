@@ -13,11 +13,24 @@ GraphQL APIs have one endpoint and describe themselves, so they do not need an O
 
 Many servers turn introspection off outside development. In that case, save an introspection result as a JSON file in your project and pass its path as `introspection_path`. See [Files](/docs/operations/configuration#files) for which files can be read.
 
-`list_graphql_operations` then shows each query and mutation with its arguments and an example.
+`list_graphql_operations` then shows each query, mutation and subscription with its arguments and an example.
 
 ## Send a query
 
 `execute_graphql` sends one query or mutation with its variables. GraphQL servers often report a problem with status 200, so the result lists the GraphQL errors and says whether the query succeeded.
+
+## Subscriptions
+
+`execute_graphql_subscription` subscribes over a [WebSocket](/docs/testing/websockets), waits for events and closes:
+
+> Subscribe to orderPaid, pay order 81, and show me the event.
+
+- `trigger` is the HTTP request that causes the event, sent once the subscription is open
+- `connection_params` is the first message's payload, where many servers expect the token, such as `{"Authorization": "Bearer {{auth_token}}"}`
+- `path` is needed if the WebSocket has another address than the queries
+- `events` is how many events to wait for
+
+The result has a `test_request`, which can be saved as the request of a test step. The server must support the protocol `graphql-transport-ws`, which the `graphql-ws` library and current servers use.
 
 ## Generate tests
 
@@ -29,10 +42,10 @@ Many servers turn introspection off outside development. In that case, save an i
 | Missing argument | An error                        |
 | Wrong type       | An error                        |
 
-Mutations change data, so they are left out unless you name them or set `include_mutations`. An `ID` argument becomes a [variable](/docs/concepts/variables) such as `{{user_id}}`, which you set to a real ID.
+Mutations change data, so they are left out unless you name them or set `include_mutations`. Subscriptions are drafted when you name them. An `ID` argument becomes a [variable](/docs/concepts/variables) such as `{{user_id}}`, which you set to a real ID.
 
 The cases are ordinary test cases. Save them in a suite, and use `body.data` and `body.errors` in your own [assertions](/docs/testing/assertions).
 
 ## What is not supported
 
-Subscriptions, and schemas in SDL files (`.graphql`).
+Schemas in SDL files (`.graphql`), and subscriptions over the older `subscriptions-transport-ws` protocol or server-sent events.

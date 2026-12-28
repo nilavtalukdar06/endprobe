@@ -99,6 +99,35 @@ static EXTRACTION_FAILED: Cause = Cause {
     explanation: "A value needed by a later step was not where the test looked.",
     next_step: "Fix the step's extract expression to match the response.",
 };
+static MISSING_MESSAGE: Cause = Cause {
+    category: "missing_message",
+    severity: Level::Medium,
+    likely_api_defect: true,
+    explanation: "An expected WebSocket message did not arrive in time.",
+    next_step: "Compare the expected message with the ones that did arrive, in the response's \
+        messages; then check what should send it, or raise the action's timeout_ms.",
+};
+static UNEXPECTED_MESSAGE: Cause = Cause {
+    category: "unexpected_message",
+    severity: Level::Medium,
+    likely_api_defect: true,
+    explanation: "A WebSocket message arrived that should not have.",
+    next_step: "Find the message in the response's messages and check who it is sent to.",
+};
+static CONNECTION_CLOSED: Cause = Cause {
+    category: "connection_closed",
+    severity: Level::High,
+    likely_api_defect: true,
+    explanation: "The server closed the WebSocket before the conversation was over.",
+    next_step: "Look up the close code and reason, and check the server logs for an error.",
+};
+static NOT_A_WEBSOCKET: Cause = Cause {
+    category: "not_a_websocket",
+    severity: Level::Medium,
+    likely_api_defect: false,
+    explanation: "The server answered but did not open a WebSocket.",
+    next_step: "Check the URL's path and the subprotocols.",
+};
 static MISSING_VARIABLE: Cause = Cause {
     category: "missing_variable",
     severity: Level::Low,
@@ -133,6 +162,19 @@ fn classify(test_type: TestType, run: &StepRun) -> &'static Cause {
             () => &REQUEST_ERROR,
         };
     };
+
+    let conversation = match error.split(':').next().unwrap_or_default() {
+        "MessageTimeout" => Some(&MISSING_MESSAGE),
+        "UnexpectedMessage" if test_type == TestType::Security => Some(&SECURITY_GAP),
+        "UnexpectedMessage" => Some(&UNEXPECTED_MESSAGE),
+        "ConnectionClosed" => Some(&CONNECTION_CLOSED),
+        "HandshakeError" => Some(&NOT_A_WEBSOCKET),
+        "RequestFailed" => Some(&REQUEST_ERROR),
+        _ => None,
+    };
+    if let Some(cause) = conversation {
+        return cause;
+    }
 
     let status_checks = run.checks.iter().filter(|check| {
         check.field == "status" && matches!(check.operator, Operator::Equals | Operator::In)

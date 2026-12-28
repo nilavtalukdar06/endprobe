@@ -10,6 +10,7 @@ mod management;
 mod mocks;
 mod runs;
 mod testing;
+mod websocket;
 
 pub use analysis::*;
 pub use api::*;
@@ -23,3 +24,4 @@ pub use management::*;
 pub use mocks::*;
 pub use runs::*;
 pub use testing::*;
+pub use websocket::*;

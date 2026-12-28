@@ -1,0 +1,83 @@
+---
+title: WebSockets
+description: Test live connections with a short script of messages
+---
+
+A WebSocket test is a script: open the connection, send messages, wait for the replies you expect, and close. Ask for it in plain words:
+
+> Connect to /live, pay order 81, and check that an "order.paid" message arrives within 5 seconds.
+
+`execute_websocket` runs one conversation and shows every message with its time. The same script can be saved as a step of a [test case](/docs/testing/writing-tests), next to normal requests.
+
+## Write a script
+
+```json
+{
+  "name": "payment is announced",
+  "request": {
+    "method": "GET",
+    "url": "/live",
+    "websocket": {
+      "script": [
+        { "expect": { "type": "welcome" } },
+        { "request": { "method": "POST", "url": "/orders/81/pay" } },
+        { "expect": { "type": "order.paid" }, "timeout_ms": 5000 }
+      ]
+    }
+  },
+  "assertions": [
+    {
+      "field": "body.replies[1].order_id",
+      "operator": "equals",
+      "expected": 81
+    }
+  ]
+}
+```
+
+| Action         | What it does                                                                       |
+| -------------- | ---------------------------------------------------------------------------------- |
+| `send`         | Sends text. An object or array is sent as JSON                                     |
+| `send_base64`  | Sends a binary message                                                             |
+| `request`      | Sends an HTTP request while the connection is open, to cause an event              |
+| `expect`       | Waits for a message with at least these fields and values. Other messages may pass |
+| `expect_none`  | Fails if such a message arrives within `timeout_ms`                                |
+| `expect_close` | Waits for the server to close the connection                                       |
+
+An `expect` waits up to 10 seconds, and `expect_none` 1 second, unless you set `timeout_ms`. With `unless`, an `expect` fails at once when an error message arrives first. The whole conversation has 30 seconds, or the step's own `timeout_ms`.
+
+Set `protocols` in `websocket` if the server needs a subprotocol. The API's [auth](/docs/concepts/authentication) goes into the handshake, and [variables](/docs/concepts/variables) work in every message.
+
+## Check the conversation
+
+The conversation is the response body, so [assertions](/docs/testing/assertions) and `extract` work as usual:
+
+| Field               | Contents                                                             |
+| ------------------- | -------------------------------------------------------------------- |
+| `status`            | 101 when a connection opened, or the status of the refusal           |
+| `body.replies[n]`   | The message that met the nth `expect`, counted from 0                |
+| `body.messages[n]`  | Every message in order, with `from`, `at_ms` and `data`              |
+| `body.close_code`   | The close code, such as 1000. Empty if the server did not answer one |
+| `body.close_reason` | The reason given for closing                                         |
+| `body.closed_by`    | `client` or `server`                                                 |
+
+JSON messages are parsed, and binary ones are shown as `{"base64": "..."}`.
+
+## Check who may listen
+
+- **Refused in the handshake:** set `use_auth` to false and check that `status` is 401 or 403
+- **Refused after connecting:** use `{"expect_close": true}` and check `body.close_code`
+- **Another user's events:** use `expect_none` for an event the user must not see
+
+Give these cases the type `security`, and a leak is reported as a `security_gap`.
+
+## Under load
+
+[Load tests](/docs/testing/load-testing) can repeat WebSocket cases with up to 50 users. Each step then also shows the time to connect and the time to each expected reply.
+
+## What is not supported
+
+- Tests made from the API's document, because OpenAPI does not describe WebSocket messages
+- A value from one message used later in the same script. Use it in the next step
+- Compressed messages, and the protocols that Socket.IO and MQTT add on top
+- Connections that stay open between two tool calls

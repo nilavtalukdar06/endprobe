@@ -3,7 +3,10 @@ use std::collections::{BTreeMap, HashMap};
 use crate::compat::round1;
 use crate::schemas::{
     Latency, LoadError, LoadPoint, LoadStep, LoadSummary, LoadThresholds, ThresholdResult,
+    WebSocketLatency,
 };
+
+use crate::services::execution::websocket::Timing;
 
 const MAX_POINTS: f64 = 30.0;
 const MAX_KINDS_OF_ERROR: usize = 100;
@@ -16,6 +19,7 @@ pub struct Sample {
     pub latency_ms: Option<f64>,
     pub status: Option<i64>,
     pub passed: bool,
+    pub conversation: Option<Timing>,
 }
 
 #[derive(Default)]
@@ -54,6 +58,25 @@ fn latencies<'a>(samples: impl Iterator<Item = &'a Sample>) -> Vec<f64> {
     let mut found: Vec<_> = samples.filter_map(|sample| sample.latency_ms).collect();
     found.sort_by(f64::total_cmp);
     found
+}
+
+fn conversations<'a>(samples: impl Iterator<Item = &'a Sample>) -> Option<WebSocketLatency> {
+    let timings: Vec<_> = samples.filter_map(|s| s.conversation.as_ref()).collect();
+    if timings.is_empty() {
+        return None;
+    }
+    let mut connect: Vec<_> = timings.iter().map(|timing| timing.connect_ms).collect();
+    let mut replies: Vec<_> = timings
+        .iter()
+        .flat_map(|timing| timing.reply_ms.iter().copied())
+        .collect();
+    connect.sort_by(f64::total_cmp);
+    replies.sort_by(f64::total_cmp);
+    Some(WebSocketLatency {
+        connect_ms: latency(&connect),
+        reply_ms: latency(&replies),
+        replies: replies.len(),
+    })
 }
 
 fn latency(sorted: &[f64]) -> Option<Latency> {
@@ -150,6 +173,7 @@ pub fn summarize(
             requests: own().count(),
             failed: own().filter(|sample| !sample.passed).count(),
             latency_ms: latency(&latencies(own())),
+            websocket: conversations(own()),
         }
     });
     let mut top_errors: Vec<_> = errors
@@ -191,6 +215,7 @@ mod tests {
             latency_ms,
             status: latency_ms.map(|_| if passed { 200 } else { 500 }),
             passed,
+            conversation: None,
         }
     }
 

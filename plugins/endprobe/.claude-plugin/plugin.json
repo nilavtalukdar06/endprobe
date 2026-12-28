@@ -1,7 +1,7 @@
 {
   "name": "endprobe",
-  "version": "0.3.0",
-  "description": "Discover, test, load test and mock REST and GraphQL APIs",
+  "version": "0.1.0",
+  "description": "Discover, test, load test and mock REST, GraphQL and WebSocket APIs",
   "author": {
     "name": "nilavtalukdar06"
   },

@@ -354,6 +354,14 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
         let planned = plan_case(db, &case)?;
         let mut items = Vec::new();
         for (step, record) in planned.steps.iter().zip(case.steps(db)?) {
+            if !step.request["websocket"].is_null() {
+                notes.push(format!(
+                    "Left out the WebSocket step {} of {}, which a Postman collection cannot hold",
+                    quoted(&record.name),
+                    quoted(&case.name)
+                ));
+                continue;
+            }
             let script = test_script(&step.assertions, &step.extract)?;
             items.push(item(
                 &record.name,
@@ -364,6 +372,9 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
             ));
             extracted.extend(step.extract.keys().cloned());
         }
+        if items.is_empty() {
+            continue;
+        }
         request_count += items.len();
         has_workflow |= items.len() > 1;
         folders.push(json!({
@@ -373,7 +384,10 @@ pub fn export_collection(db: &Connection, suite_id: Id) -> Result<PostmanExport>
         }));
     }
     if folders.is_empty() {
-        bail!("Suite {} has no enabled test cases", quoted(&suite.name));
+        bail!(
+            "Suite {} has no enabled test cases that a Postman collection can hold",
+            quoted(&suite.name)
+        );
     }
 
     let mut collection = json!({

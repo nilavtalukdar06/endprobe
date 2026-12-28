@@ -23,9 +23,15 @@ Read more in [Discovery](/docs/concepts/discovery).
 
 ## Test GraphQL APIs
 
-The server can also read a GraphQL schema, send queries, and generate tests for them. It reports GraphQL errors even when the status is 200.
+The server can also read a GraphQL schema, send queries, and generate tests for them. It reports GraphQL errors even when the status is 200. Subscriptions run over a WebSocket.
 
 Read more in [GraphQL](/docs/testing/graphql).
+
+## Test WebSockets
+
+A short script sends messages, waits for the right replies, and can send a normal request in between to cause an event. It works in saved tests and load tests.
+
+Read more in [WebSockets](/docs/testing/websockets).
 
 ## Work with several environments
 
@@ -127,7 +133,7 @@ The server is one program with an embedded database. There is no account and no 
 
 ## What it does not do
 
-There is no support for WebSocket, gRPC or scheduled runs. See [Limits](/docs/operations/limits) for the full list.
+There is no support for Socket.IO, gRPC, MQTT or scheduled runs. See [Limits](/docs/operations/limits) for the full list.
 
 ## Next steps
 
