@@ -1,17 +1,21 @@
 use serde_json::{Map, Value};
 
 use super::registry::{Arguments, Registry};
-use super::{adds, destroys, read_only};
+use super::{adds, destroys, read_only, sends};
 use crate::bail;
 use crate::db::{read, write};
 use crate::error::Result;
 use crate::models::{Id, Level, Phase, TestType};
 use crate::schemas::{GeneratedTests, RETURNED_FIELDS, StepSpec, TestCaseInput, TestCaseSpec};
+use crate::services::apis::get_api;
+use crate::services::execution::auth::list_profiles;
+use crate::services::fuzz::{FuzzSettings, fuzz};
+use crate::services::generation::behavior::behavior_cases;
 use crate::services::generation::builder::{build_baseline, happy_path_cases, is_sign_out};
 use crate::services::generation::context::{
     EndpointContext, load_context, load_contexts, select_contexts,
 };
-use crate::services::generation::creators::with_records;
+use crate::services::generation::creators::{is_creatable, with_records};
 use crate::services::generation::drafts::{details, recall, remember, required_variables};
 use crate::services::generation::edge_cases::edge_cases;
 use crate::services::generation::security_tests::security_cases;
@@ -40,6 +44,32 @@ arguments! {
         api_id: Id,
         #[schemars(description = "Steps in order, e.g. 'log in, then create an order, then get the order'. Use 'METHOD /path' in a step for an exact endpoint.")]
         workflow_description: String,
+    }
+
+    struct GenerateBehavior {
+        #[schemars(description = "ID of a registered API")]
+        api_id: Id,
+        #[schemars(description = "Endpoint IDs or \"METHOD /path\" strings; leave out for the whole API")]
+        #[serde(default)]
+        endpoints: Vec<String>,
+    }
+
+    struct FuzzEndpoint {
+        #[schemars(description = "Endpoint ID from list_endpoints or inspect_endpoint")]
+        endpoint_id: Id,
+        #[schemars(description = "Environment to run against; default is the active one")]
+        environment_id: Option<Id>,
+        #[serde(default = "three_hundred")]
+        #[schemars(range(min = 10, max = 2000))]
+        requests: usize,
+        #[schemars(description = "Seed of an earlier result, to send the same requests again")]
+        seed: Option<u32>,
+        #[serde(default = "half_minute")]
+        #[schemars(range(min = 1, max = 240))]
+        max_seconds: f64,
+        #[schemars(description = "Needed for a protected environment. Ask the user first")]
+        #[serde(default)]
+        allow_protected: bool,
     }
 
     struct OneApi {
@@ -142,6 +172,14 @@ fn drop_returned_fields(arguments: &mut Map<String, Value>) {
     }
 }
 
+fn three_hundred() -> usize {
+    300
+}
+
+fn half_minute() -> f64 {
+    30.0
+}
+
 fn ten() -> usize {
     10
 }
@@ -204,12 +242,20 @@ fn generate(
                 }
                 TestType::HappyPath => happy_path_cases(target),
                 TestType::EdgeCase => edge_cases(target),
-                TestType::Security => security_cases(target),
+                TestType::Security => security_cases(target, is_creatable(target, all)),
             };
             cases.extend(made.into_iter().map(|case| with_records(case, target, all)));
         }
     }
     if test_types.contains(&TestType::Security) {
+        let owned = |target: &&&EndpointContext| target.secured && is_creatable(target, all);
+        if targets.iter().any(|target| owned(&target)) {
+            notes.push(
+                "Whether one user can reach another user's records is not tested here; \
+                 generate_behavior_tests covers it"
+                    .into(),
+            );
+        }
         let public: Vec<_> = targets
             .iter()
             .filter(|target| !target.secured)
@@ -292,6 +338,59 @@ pub fn register(tools: &mut Registry) {
                 let contexts = load_contexts(db, api_id)?;
                 let (case, notes) = build_workflow(&workflow_description, &contexts)?;
                 Ok(remember(api_id, vec![case], notes))
+            })
+        },
+    );
+    tools.tool(
+        "generate_behavior_tests",
+        "Generate tests of how endpoints work together: changes are saved and deletions happen, \
+         duplicates are refused even when sent at the same moment, one account cannot reach \
+         another's records, sign-up gives no admin rights, tokens end with sign-out, and no \
+         response holds a password. These find bugs that single requests do not.",
+        read_only(),
+        |GenerateBehavior { api_id, endpoints }| {
+            read(|db| {
+                let all = load_contexts(db, api_id)?;
+                let wanted: Vec<_> = select_contexts(load_contexts(db, api_id)?, &endpoints)?
+                    .iter()
+                    .map(|context| context.endpoint_id)
+                    .collect();
+                let environment = get_api(db, api_id)?.active_environment(db)?;
+                let logins = match environment {
+                    Some(environment) => list_profiles(db, environment.id)?,
+                    None => Vec::new(),
+                };
+                let logins: Vec<_> = logins.into_iter().map(|login| login.name).collect();
+                let (cases, mut notes) = behavior_cases(&all, &wanted, &logins);
+                if cases.is_empty() {
+                    notes.push("Found no endpoints that create, change or delete records".into());
+                }
+                Ok(remember(api_id, cases, notes))
+            })
+        },
+    );
+    tools.tool(
+        "fuzz_endpoint",
+        "Send hundreds of odd and random requests to one endpoint, and return only the distinct \
+         problems: crashes, missing responses, invalid input that is accepted, and responses that \
+         differ from the document. Each comes with the smallest request that shows it and a \
+         draft_id to save as a test. Valid requests may create records.",
+        sends(),
+        |FuzzEndpoint {
+             endpoint_id,
+             environment_id,
+             requests,
+             seed,
+             max_seconds,
+             allow_protected,
+         }| {
+            fuzz(&FuzzSettings {
+                endpoint_id,
+                environment_id,
+                requests,
+                seed,
+                max_seconds,
+                allow_protected,
             })
         },
     );

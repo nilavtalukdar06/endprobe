@@ -2,7 +2,7 @@ use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
 use super::Secrets;
-use super::auth::{find_profile, load_credentials};
+use super::auth::{list_profiles, load_credentials};
 use super::prepare::{PreparedRequest, environment_variables};
 use super::redaction::{Redactor, mask_headers};
 use super::send::{Outcome, Response};
@@ -70,7 +70,7 @@ pub fn load_payload(execution: &RequestExecution) -> Result<Payload> {
 
 pub fn current_secrets(db: &Connection, environment: &Environment) -> Result<Secrets> {
     let (_, mut secrets) = environment_variables(db, environment)?;
-    if let Some(profile) = find_profile(db, environment.id)? {
+    for profile in list_profiles(db, environment.id)? {
         secrets.extend(load_credentials(&profile)?.secrets());
     }
     Ok(secrets)

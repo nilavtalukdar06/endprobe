@@ -80,6 +80,9 @@ pub struct RequestSpec {
     #[schemars(description = "False sends without configured auth")]
     #[serde(default = "yes")]
     pub use_auth: bool,
+    #[schemars(description = "Send as this login from configure_auth in place of the default one")]
+    #[serde(default)]
+    pub auth_as: Option<String>,
     #[serde(default)]
     #[schemars(skip)]
     pub websocket: Option<WebSocketScript>,
@@ -144,5 +147,6 @@ pub struct AuthConfigured {
     pub api_id: Id,
     pub environment_id: Id,
     pub environment: String,
+    pub name: String,
     pub auth_type: &'static str,
 }

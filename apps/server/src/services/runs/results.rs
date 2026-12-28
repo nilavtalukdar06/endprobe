@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use indexmap::IndexMap;
@@ -6,20 +7,21 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::compat::shorten;
+use crate::compat::{shorten, text};
 use crate::db::{first, select};
 use crate::error::{Error, Result};
 use crate::models::{
     Environment, Id, Json, Operator, RunStatus, StepResult, StepStatus, TestCase, TestExecution,
     TestStep,
 };
-use crate::schemas::{AssertionFailure, CaseResult, StepOutcome, TestRunResult};
+use crate::schemas::{AssertionFailure, CaseResult, SpecProblem, StepOutcome, TestRunResult};
 use crate::services::suites::get_suite;
 use crate::tool_error;
 
 const BODY_PREVIEW: usize = 500;
 const MAX_PASSED: usize = 20;
 const MAX_DETAILED: usize = 25;
+const MAX_SPEC_PROBLEMS: usize = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[schemars(description = "How a test case did in one execution.")]
@@ -188,6 +190,7 @@ pub fn describe_run(db: &Connection, execution_id: Id, all_cases: bool) -> Resul
         true => passed,
         false => 0,
     };
+    let spec_problems = spec_problems(&runs);
     runs.truncate(runs.len() - passed_not_listed);
     let details_left_out = (runs.len() - (passed - passed_not_listed)).saturating_sub(MAX_DETAILED);
     Ok(TestRunResult {
@@ -204,6 +207,7 @@ pub fn describe_run(db: &Connection, execution_id: Id, all_cases: bool) -> Resul
         completed_at: execution.completed_at,
         passed_not_listed,
         details_left_out,
+        spec_problems,
         test_cases: runs
             .into_iter()
             .enumerate()
@@ -222,6 +226,28 @@ pub fn describe_run(db: &Connection, execution_id: Id, all_cases: bool) -> Resul
             })
             .collect(),
     })
+}
+
+fn spec_problems(runs: &[CaseRun]) -> Vec<SpecProblem> {
+    let mut found: IndexMap<(String, String), usize> = IndexMap::new();
+    let steps = runs.iter().flat_map(|run| &run.steps);
+    for problem in steps.filter_map(|step| step.result.spec_problems.as_array()) {
+        for problem in problem {
+            let key = (text(&problem["endpoint"]), text(&problem["problem"]));
+            *found.entry(key).or_default() += 1;
+        }
+    }
+    let mut found: Vec<_> = found
+        .into_iter()
+        .map(|((endpoint, problem), steps)| SpecProblem {
+            endpoint,
+            problem,
+            steps,
+        })
+        .collect();
+    found.sort_by_key(|found| Reverse(found.steps));
+    found.truncate(MAX_SPEC_PROBLEMS);
+    found
 }
 
 fn describe_step(run: StepRun) -> StepOutcome {

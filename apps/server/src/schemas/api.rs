@@ -5,6 +5,7 @@ use serde::Serialize;
 use crate::db::first;
 use crate::error::Result;
 use crate::models::{Api, Environment, Id, Time};
+use crate::services::execution::auth::list_profiles;
 
 #[derive(Serialize, JsonSchema)]
 pub struct ApiSummary {
@@ -102,6 +103,8 @@ pub struct EnvironmentInfo {
     is_active: bool,
     #[schemars(description = "Test runs and load tests need allow_protected here.")]
     is_protected: bool,
+    #[schemars(description = "Names for auth_as; default is used when a request names none.")]
+    logins: Vec<String>,
     variables: Vec<VariableInfo>,
     created_at: Time,
 }
@@ -115,6 +118,10 @@ impl EnvironmentInfo {
             base_url: environment.base_url.clone(),
             is_active: environment.is_active,
             is_protected: environment.is_protected,
+            logins: list_profiles(db, environment.id)?
+                .into_iter()
+                .map(|profile| profile.name)
+                .collect(),
             variables: variable_infos(db, environment)?,
             created_at: environment.created_at,
         })

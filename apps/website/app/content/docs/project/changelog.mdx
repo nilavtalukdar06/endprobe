@@ -22,6 +22,10 @@ The first version. The Docker image is on [Docker Hub](https://hub.docker.com/r/
 - **Prompts and resources:** the server offers both to [every client](/docs/integrations/commands#prompts)
 - Discovery from OpenAPI 3.x and Swagger 2.0 documents
 - Test generation for successful calls, edge cases, security checks and workflows, with [unique data](/docs/testing/generating-tests#test-data) for each run
+- [Behavior tests](/docs/testing/generating-tests#behavior) that check whether changes are saved, duplicates are refused, users are kept apart and signing out works
+- [Fuzzing](/docs/testing/fuzzing) with hundreds of unusual requests, which returns only distinct problems and can be repeated
+- [Several accounts](/docs/concepts/authentication#several-accounts) for each environment, and [simultaneous requests](/docs/testing/writing-tests#send-a-request-several-times-at-once) to find race conditions
+- Assertions that compare with earlier values, patterns and lengths, and a [comparison with the document](/docs/testing/running-tests#differences-from-the-document) in every run
 - [Protected environments](/docs/concepts/environments#protect-an-environment) that refuse test runs until you allow them
 - Test runs with setup and cleanup phases
 - Failure analysis, baselines and regression detection

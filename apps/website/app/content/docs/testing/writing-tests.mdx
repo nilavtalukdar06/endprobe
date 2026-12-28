@@ -52,9 +52,33 @@ Your agent can write test cases itself and pass them to `save_test_suite` or `ad
 | `request`    | Method, URL, headers, query parameters and body. The URL is relative to the API's base URL |
 | `extract`    | [Values to keep](/docs/concepts/variables#take-values-from-a-response) for later steps     |
 | `assertions` | [Checks](/docs/testing/assertions) on the response                                         |
+| `parallel`   | Send the request [several times at once](#send-a-request-several-times-at-once)            |
 | `timeout_ms` | How long to wait for the response. The default is 30 seconds                               |
 
+A `request` can also have `auth_as`, to [use another account](/docs/concepts/authentication#several-accounts), or `use_auth: false`.
+
 Steps run in order. When one fails, the rest of the case is skipped.
+
+## Send a request several times at once
+
+`parallel` sends the same request up to 50 times at the same moment. That finds race conditions, such as a coupon that two requests can use:
+
+```json title="Step"
+{
+  "name": "Only one request can use the coupon",
+  "request": {
+    "method": "POST",
+    "url": "/coupons/{{code}}/redeem"
+  },
+  "parallel": 10,
+  "assertions": [
+    { "field": "succeeded", "operator": "equals", "expected": 1 },
+    { "field": "status", "operator": "less_than", "expected": 500 }
+  ]
+}
+```
+
+`succeeded` and `statuses` are about all responses together. Any other assertion has to hold for each of them.
 
 ## Upload files
 
