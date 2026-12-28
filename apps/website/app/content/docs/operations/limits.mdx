@@ -4,6 +4,8 @@ description: What the server does not do
 ---
 
 - **REST and GraphQL over HTTP only.** There is no support for WebSocket, GraphQL subscriptions, gRPC or scheduled runs.
+- **Mock servers need an OpenAPI document.** They do not stand in for GraphQL APIs, and do not filter, sort or split lists into pages.
+- **No public address.** Services on the internet need a [tunnel](/docs/testing/webhooks#services-on-the-internet) to reach a mock server or webhook.
 - **One file per document.** References from an OpenAPI document to other files are not followed.
 - **OAuth works with client credentials only.** For other flows, get a token first and use it as a [bearer token](/docs/concepts/authentication#bearer-token).
 - **YAML documents are read as YAML 1.2**, so an unquoted `no` or `on` is text.
@@ -17,6 +19,8 @@ description: What the server does not do
 | GraphQL schema                                             | 20 MB                                       |
 | Multipart request body                                     | 10 MB                                       |
 | Load test                                                  | 50 users and 300 seconds, one at a time     |
+| Request to a mock server or webhook                        | 1 MB                                        |
+| Requests kept for each mock server and webhook             | The newest 200                              |
 | Response body                                              | 1 MB. The rest is cut off                   |
 | Response body stored for a test step                       | 20,000 characters                           |
 | Requests sent at the same time by `execute_batch_requests` | 10                                          |

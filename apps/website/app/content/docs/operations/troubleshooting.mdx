@@ -45,6 +45,24 @@ Inside a container, `localhost` is the container. Use `host.docker.internal` in 
 
 The API must listen on an address other than `127.0.0.1`, such as `0.0.0.0`. If you cannot change that, [build the program yourself](/docs/installation#build-it-yourself) and run it outside Docker.
 
+## Mock servers and webhooks
+
+### The name endprobe-serve is already in use
+
+The container exists already. Start it with `docker start endprobe-serve`, or remove it with `docker rm -f endprobe-serve` and create it again. Your data is in the volume and is kept.
+
+### Port 4010 is already in use
+
+Publish another port, and tell Endprobe about it:
+
+```sh
+docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4020:4010 -e ENDPROBE_PUBLIC_URL=http://localhost:4020 -v endprobe-data:/data nilavtalukdar1/endprobe serve
+```
+
+### A mock server is not found after an update
+
+Remove the container and start it again, so that it runs the new version.
+
 ## Files
 
 ### The files folder does not exist, or there is no such file

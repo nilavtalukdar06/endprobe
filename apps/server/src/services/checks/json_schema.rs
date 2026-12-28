@@ -7,7 +7,6 @@ use jsonschema::paths::{Location, LocationSegment};
 use jsonschema::{Draft, Validator};
 use serde_json::Value;
 
-use super::responses::StoredResponse;
 use crate::bail;
 use crate::compat::{get, head, quoted, repr};
 use crate::error::Result;
@@ -73,14 +72,14 @@ impl<'a> Checker<'a> {
         Checker::new(schema, Draft::Draft202012)
     }
 
-    pub fn check(&self, body: &Value, response: &StoredResponse) -> (usize, Vec<Violation>) {
+    pub fn check(&self, body: &Value, show: &dyn Fn(&str) -> String) -> (usize, Vec<Violation>) {
         let mut errors: Vec<_> = self.validator.iter_errors(body).collect();
         errors.sort_by_cached_key(|error| path_text(&typed_path(body, error.instance_path())));
         let shown = errors.iter().take(MAX_ERRORS).map(|error| {
             let error = closest(self.schema, error);
             Violation {
                 location: body_location(&typed_path(body, error.instance_path())),
-                message: response.show_text(&describe(self.schema, error)),
+                message: show(&describe(self.schema, error)),
                 rule: rule(self.schema, error),
             }
         });

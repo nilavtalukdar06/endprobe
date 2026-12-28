@@ -49,6 +49,7 @@ Other clients are under [Installation](#installation).
 - [Commands](#commands)
 - [Quick start](#quick-start)
 - [Writing and running tests](#writing-and-running-tests)
+- [Mock servers and webhooks](#mock-servers-and-webhooks)
 - [Tool reference](#tool-reference)
 - [Configuration](#configuration)
 - [Data and backups](#data-and-backups)
@@ -69,6 +70,8 @@ Other clients are under [Installation](#installation).
   one step to the next.
 - **File uploads** with multipart forms.
 - **Load tests** with several users, response time percentiles and thresholds.
+- **Mock servers** that stand in for an API, remember records and simulate errors.
+- **Webhooks** that are received, checked and replayed.
 - **Analysis** that separates likely API defects from mistakes in the test setup.
 - **Regression detection** against a saved baseline.
 - **Reports and exports** in Markdown, JSON, JUnit XML and Postman v2.1.
@@ -84,7 +87,8 @@ flowchart LR
 ```
 
 The client starts the server when it needs it and talks to it over standard input
-and output. The server opens no network port.
+and output. This server opens no network port. Mock servers and webhooks need a
+[second container](#mock-servers-and-webhooks) that does.
 
 ## Installation
 
@@ -186,7 +190,7 @@ repository it was built from, unless you set [`ENDPROBE_DATA_DIR`](#configuratio
 
 ### Updating
 
-Run `docker pull nilavtalukdar1/endprobe` and restart your client. For the Claude Code plugin, also run
+Run `docker pull nilavtalukdar1/endprobe` and restart your client. If you use mock servers or webhooks, run `docker rm -f endprobe-serve` and start it again. For the Claude Code plugin, also run
 `claude plugin marketplace update endprobe` and `claude plugin update endprobe@endprobe`.
 Your data is kept, and the database is upgraded if needed.
 
@@ -242,6 +246,8 @@ Ask in plain words, or start a common job with a command:
 | `/endprobe:test`        | Generates, saves and runs tests for endpoints you name, or for your changes |
 | `/endprobe:security`    | Checks authentication and access to other users' data                       |
 | `/endprobe:load`        | Measures response times with several users                                  |
+| `/endprobe:mock`        | Runs a stand-in for an API, with errors and delays on request               |
+| `/endprobe:webhooks`    | Receives webhooks, checks what they contain and replays them                |
 | `/endprobe:debug`       | Explains a failing test and finds the cause in the code                     |
 | `/endprobe:regressions` | Saves a baseline, or compares with one                                      |
 
@@ -318,9 +324,26 @@ Supported types are bearer token, API key (header or query), basic and OAuth 2.0
 client credentials. For sign-in pages, get a token first or log in from a setup
 case.
 
+## Mock servers and webhooks
+
+Both need a server that keeps running when your client is closed. Start it once:
+
+```sh
+docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4010 -v endprobe-data:/data nilavtalukdar1/endprobe serve
+```
+
+Only your own computer can reach it, at `http://localhost:4010`. Then ask your agent:
+
+> Mock the shop API, so that I can build the frontend against it.
+
+> Check that a paid order sends a webhook with the order's ID.
+
+Services on the internet cannot reach your computer without a tunnel. The
+[documentation](https://endprobe.vercel.app/docs/testing/mock-servers) explains both.
+
 ## Tool reference
 
-There are 61 tools.
+There are 73 tools.
 
 | Area                  | Tools                                                                                                                                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -329,6 +352,8 @@ There are 61 tools.
 | Requests              | `execute_request` `execute_batch_requests` `configure_auth` `set_request_variables` `delete_request_variable` `extract_response_variables` `get_execution_details`                                                               |
 | GraphQL               | `discover_graphql_schema` `list_graphql_operations` `execute_graphql` `generate_graphql_tests`                                                                                                                                   |
 | Load testing          | `run_load_test` `get_load_test_results` `list_load_tests` `stop_load_test`                                                                                                                                                       |
+| Mock servers          | `create_mock_server` `list_mock_servers` `set_mock_response` `reset_mock_server` `delete_mock_server` `list_received_requests` `get_received_request`                                                                            |
+| Webhooks              | `create_webhook` `list_webhooks` `wait_for_webhook` `replay_webhook` `delete_webhook`                                                                                                                                            |
 | Writing tests         | `generate_test_cases` `generate_edge_cases` `generate_security_tests` `generate_workflow_tests` `save_test_suite` `add_test_cases` `list_test_suites` `get_test_case` `update_test_case` `delete_test_suite` `get_test_coverage` |
 | Running tests         | `run_test_suite` `run_test_case` `run_test_scenario` `rerun_failed_tests` `stop_test_execution` `get_test_results` `list_test_executions` `clear_history`                                                                        |
 | Validation            | `validate_response_schema` `assert_response` `compare_responses` `validate_api_contract`                                                                                                                                         |
@@ -344,6 +369,8 @@ Your MCP client shows each tool's description and parameters.
 | `ENDPROBE_DATA_DIR`   | Folder for the database, encryption key and reports | `/data` in the Docker image. For a native binary, the root of the repository it was built from, or the system's application data folder if that no longer exists |
 | `ENDPROBE_FILES_DIR`  | Folder that spec files and uploads may be read from | `/workspace` in the Docker image. For a native binary, the folder that the client starts it in                                                                   |
 | `ENDPROBE_SECRET_KEY` | Fernet key that encrypts stored secrets             | Created in `.secret.key` in the data folder                                                                                                                      |
+| `ENDPROBE_LISTEN`     | Address for `endprobe serve`                        | `127.0.0.1:4010`. `0.0.0.0:4010` in the Docker image                                                                                                             |
+| `ENDPROBE_PUBLIC_URL` | URL that others reach `endprobe serve` at           | `http://localhost:` and the port                                                                                                                                 |
 | `ENDPROBE_PROMPTS`    | Set to `off` to hide the server's prompts           | On                                                                                                                                                               |
 
 Set variables for a native binary like this:

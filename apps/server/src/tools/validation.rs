@@ -58,7 +58,7 @@ pub fn register(tools: &mut Registry) {
             let checker = Checker::for_user(&schema)?;
             let response = read(|db| load_response(db, execution_id))?;
             let (error_count, errors) = match response.json()? {
-                Some(body) => checker.check(&body, &response),
+                Some(body) => checker.check(&body, &|text| response.show_text(text)),
                 None => {
                     let [location, message, rule] = ["body", "Not JSON", "json"].map(String::from);
                     (

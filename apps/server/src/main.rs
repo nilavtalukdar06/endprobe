@@ -21,7 +21,8 @@ fn main() {
         .collect();
     let program = std::env::current_exe().unwrap_or_else(|_| "endprobe".into());
     match cli::action(&arguments, &program.to_string_lossy()) {
-        cli::Action::Serve => {}
+        cli::Action::Connect => {}
+        cli::Action::Listen => return finish(listen()),
         cli::Action::Print(shown) => {
             println!("{shown}");
             return;
@@ -31,11 +32,20 @@ fn main() {
             std::process::exit(2);
         }
     }
-    if let Err(error) = start() {
+    finish(start());
+}
+
+fn finish(result: Result<()>) {
+    if let Err(error) = result {
         eprintln!("endprobe could not start: {error}");
         std::process::exit(1);
     }
     std::process::exit(0);
+}
+
+fn listen() -> Result<()> {
+    db::init()?;
+    services::listener::run()
 }
 
 fn start() -> Result<()> {

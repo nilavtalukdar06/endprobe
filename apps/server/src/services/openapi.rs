@@ -217,6 +217,26 @@ pub fn extract_operations(document: &Value) -> Operations {
     operations
 }
 
+pub fn response_example(
+    document: &Value,
+    operation: &Operation,
+    status: &str,
+    media: &str,
+) -> Option<Value> {
+    let item = deref(document, get(document, "paths")?.get(&operation.path));
+    let raw = item.get(&operation.method.to_lowercase())?;
+    let response = deref(document, get(raw, "responses")?.get(status));
+    if get(document, "swagger").is_some() {
+        return object(response.get("examples")).get(media).cloned();
+    }
+    let body = object(response.get("content")).get(media)?;
+    if let Some(example) = get(body, "example") {
+        return Some(example.clone());
+    }
+    let first = object(get(body, "examples")).values().next();
+    deref(document, first).get("value").cloned()
+}
+
 pub fn security_schemes(document: &Value) -> &Map<String, Value> {
     if get(document, "swagger").is_some() {
         return object(get(document, "securityDefinitions"));

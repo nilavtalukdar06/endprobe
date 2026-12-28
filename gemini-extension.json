@@ -1,7 +1,7 @@
 {
   "name": "endprobe",
-  "version": "0.2.0",
-  "description": "Discover, test, load test and analyze REST and GraphQL APIs",
+  "version": "0.3.0",
+  "description": "Discover, test, load test and mock REST and GraphQL APIs",
   "mcpServers": {
     "endprobe": {
       "command": "docker",

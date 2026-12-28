@@ -8,7 +8,7 @@ use rusqlite::Connection;
 
 use crate::support::{DataDir, count, rows, server, tables, test_data};
 
-const VERSION: &str = "0004";
+const VERSION: &str = "0005";
 
 fn start_and_stop(root: &Path) -> Output {
     server(root).output().unwrap()
@@ -113,6 +113,11 @@ fn database_from_before_migrations() {
              DROP TABLE request_executions;
              DROP TABLE graphql_schemas;
              DROP TABLE load_tests;
+             DROP TABLE received_requests;
+             DROP TABLE webhooks;
+             DROP TABLE mock_responses;
+             DROP TABLE mock_servers;
+             DROP TABLE listeners;
              ALTER TABLE test_cases DROP COLUMN phase;
              CREATE TABLE examples (id INTEGER PRIMARY KEY, name VARCHAR NOT NULL);
              INSERT INTO workspaces (id, name, slug) VALUES ('a1', 'Kept', 'kept');",
@@ -136,6 +141,11 @@ fn database_from_version_0_1() {
         .execute_batch(
             "DROP TABLE graphql_schemas;
              DROP TABLE load_tests;
+             DROP TABLE received_requests;
+             DROP TABLE webhooks;
+             DROP TABLE mock_responses;
+             DROP TABLE mock_servers;
+             DROP TABLE listeners;
              UPDATE alembic_version SET version_num = '0002';
              INSERT INTO workspaces (id, name, slug) VALUES ('a1', 'Kept', 'kept');
              INSERT INTO projects (id, workspace_id, name) VALUES ('b1', 'a1', 'Kept');",

@@ -65,7 +65,7 @@ To use your copy of the plugins, give the folder in place of the repository, as 
 | Your own build     | Run `git pull`, then build it again                                                |
 | Claude Code plugin | [Update the plugin](/docs/integrations/claude-code#as-a-plugin) and pull the image |
 
-Then restart your client. Your data is kept, and the database is upgraded if needed. The server makes a copy of the database before an upgrade.
+Then restart your client. If you use [mock servers or webhooks](/docs/testing/mock-servers#start-the-server), run `docker rm -f endprobe-serve` and start it again. Your data is kept, and the database is upgraded if needed. The server makes a copy of the database before an upgrade.
 
 ## Moving from api-testing
 

@@ -29,6 +29,12 @@ Stored credentials are sent only to the environment's own server, and requests d
 
 The server reads files from [one folder](/docs/operations/configuration#files) only, and never its own database or key. The Claude Code plugin and the Gemini CLI extension give it read-only access to the project you are in. Any other file in that folder can be uploaded if a request asks for it, including one like `.env`. Check the paths in a request before you approve it.
 
+## The server for mocks and webhooks
+
+`endprobe serve` has no login. The documented command publishes it to your own computer only, through `127.0.0.1`. It answers for mock servers and records webhooks, and cannot be used to read your data or run tests. If you open it to a network or a tunnel, anyone with the address can call your mocks and send webhooks.
+
+What it receives is encrypted in the database. Tools mask values whose names look secret, such as `Authorization` or `access_token`. A secret in another field is shown to your agent.
+
 ## Responses are untrusted input
 
 An API's response reaches your agent, and could contain text that tries to instruct it. Be careful with APIs you do not control.
