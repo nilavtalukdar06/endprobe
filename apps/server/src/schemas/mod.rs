@@ -7,6 +7,7 @@ mod export;
 mod graphql;
 mod load;
 mod management;
+mod mocks;
 mod runs;
 mod testing;
 
@@ -19,5 +20,6 @@ pub use export::*;
 pub use graphql::*;
 pub use load::*;
 pub use management::*;
+pub use mocks::*;
 pub use runs::*;
 pub use testing::*;

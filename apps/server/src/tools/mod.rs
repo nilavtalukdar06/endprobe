@@ -17,10 +17,12 @@ mod execution;
 mod export;
 mod graphql;
 mod load;
+mod mocks;
 pub mod registry;
 mod runs;
 mod testing;
 mod validation;
+mod webhooks;
 
 use registry::Registry;
 use rmcp::model::ToolAnnotations;
@@ -38,6 +40,8 @@ pub fn register_tools() -> Registry {
     validation::register(&mut tools);
     analysis::register(&mut tools);
     export::register(&mut tools);
+    mocks::register(&mut tools);
+    webhooks::register(&mut tools);
     tools
 }
 
