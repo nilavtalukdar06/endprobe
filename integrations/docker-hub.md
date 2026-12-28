@@ -31,7 +31,7 @@ files from your project, add `-v "$PWD":/workspace:ro`. An API on your computer 
 They need a second container that keeps running:
 
 ```sh
-docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4010 -v endprobe-data:/data nilavtalukdar1/endprobe serve
+docker run -d --name endprobe-serve --restart unless-stopped -p 127.0.0.1:4010:4010 -p 127.0.0.1:1025:1025 -v endprobe-data:/data nilavtalukdar1/endprobe serve
 ```
 
 ## Tags

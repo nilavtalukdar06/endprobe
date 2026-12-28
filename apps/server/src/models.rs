@@ -384,6 +384,7 @@ table!(Listener in "listeners" {
     url: String,
     version: String,
     seen_at: Time,
+    smtp_port: Option<u16>,
 });
 
 table!(MockServer in "mock_servers" {

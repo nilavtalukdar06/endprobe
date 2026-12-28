@@ -24,6 +24,27 @@ The fields to check are `method`, `path`, `query.<name>`, `headers.<name>` and `
 
 To see how your API copes with a receiver that fails, create the webhook with another `status_code`, such as 500.
 
+## Wait for a webhook in a test
+
+A step with `receive` in place of `request` waits for a webhook, so a saved suite can check it on every run:
+
+```json title="Step"
+{
+  "name": "The payment is announced",
+  "receive": { "webhook": "orders" },
+  "assertions": [
+    {
+      "field": "body.order_id",
+      "operator": "equals",
+      "expected": "{{order_id}}"
+    }
+  ],
+  "timeout_ms": 10000
+}
+```
+
+`webhook` is the name of an existing webhook. Requests count from the start of the test case, and `extract` can take values from them. [Emails](/docs/testing/emails) work the same way.
+
 ## Work on code that receives webhooks
 
 Record one real event, then send it to your code as often as you need:

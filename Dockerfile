@@ -14,11 +14,12 @@ RUN apt-get update \
 COPY --from=build /app/target/release/endprobe /usr/local/bin/endprobe
 ENV ENDPROBE_DATA_DIR=/data \
     ENDPROBE_FILES_DIR=/workspace \
-    ENDPROBE_LISTEN=0.0.0.0:4010
+    ENDPROBE_LISTEN=0.0.0.0:4010 \
+    ENDPROBE_SMTP_LISTEN=0.0.0.0:1025
 USER app
 WORKDIR /data
 VOLUME /data
-EXPOSE 4010
+EXPOSE 4010 1025
 LABEL io.modelcontextprotocol.server.name="io.github.nilavtalukdar06/endprobe" \
       org.opencontainers.image.title="Endprobe" \
       org.opencontainers.image.licenses="MIT" \

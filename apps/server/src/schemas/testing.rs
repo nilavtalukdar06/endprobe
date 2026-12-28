@@ -60,14 +60,54 @@ pub struct RequestTemplate {
     pub websocket: Option<WebSocketScript>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+impl Default for RequestTemplate {
+    fn default() -> Self {
+        RequestTemplate {
+            method: String::new(),
+            url: String::new(),
+            headers: Strings::default(),
+            params: Params::default(),
+            body: Value::Null,
+            use_auth: true,
+            auth_as: None,
+            websocket: None,
+        }
+    }
+}
+
+impl RequestTemplate {
+    pub fn is_empty(&self) -> bool {
+        self.method.is_empty() && self.url.is_empty()
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReceiveSpec {
+    #[schemars(
+        description = "Wait for an email to this address, such as {{$email}}. Assert on body.subject, body.text, body.html, body.links[n] and body.from"
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email_to: Option<String>,
+    #[schemars(
+        description = "Wait for a request to the webhook with this name. Assert on method, path, query, headers and body"
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webhook: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StepSpec {
     pub name: String,
     #[serde(default)]
     pub endpoint_id: Option<Id>,
+    #[schemars(description = "Every step has either request or receive")]
+    #[serde(default, skip_serializing_if = "RequestTemplate::is_empty")]
     pub request: RequestTemplate,
-    #[schemars(description = "Variable name to response expression")]
+    #[schemars(
+        description = "Variable name to response expression, such as body.id. body.text ~ code: (\\d+) takes the first group of a pattern, and a || b the first that exists"
+    )]
     #[serde(default)]
     #[schemars(schema_with = "strings_schema")]
     pub extract: Strings,
@@ -82,13 +122,48 @@ pub struct StepSpec {
     #[schemars(range(min = 2, max = 50))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parallel: Option<usize>,
+    #[schemars(
+        description = "Send the request again until the assertions pass, for at most this long. For work that the API finishes later"
+    )]
+    #[schemars(range(min = 1, max = 300))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_for_seconds: Option<u32>,
+    #[schemars(
+        description = "In place of a request, wait for an email or webhook that arrives after the case began and passes every assertion. timeout_ms limits the wait; default 30 seconds"
+    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receive: Option<ReceiveSpec>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct StepOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parallel: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_for_seconds: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receive: Option<ReceiveSpec>,
+}
+
+impl StepOptions {
+    pub fn load(stored: &Value) -> StepOptions {
+        serde_json::from_value(stored.clone()).unwrap_or_default()
+    }
+
+    pub fn stored(&self) -> Value {
+        match serde_json::to_value(self) {
+            Ok(Value::Object(options)) if !options.is_empty() => options.into(),
+            _ => Value::Null,
+        }
+    }
 }
 
 impl StepSpec {
-    pub fn options(&self) -> Value {
-        match self.parallel {
-            Some(parallel) => serde_json::json!({"parallel": parallel}),
-            None => Value::Null,
+    pub fn options(&self) -> StepOptions {
+        StepOptions {
+            parallel: self.parallel,
+            retry_for_seconds: self.retry_for_seconds,
+            receive: self.receive.clone(),
         }
     }
 }

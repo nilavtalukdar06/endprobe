@@ -70,8 +70,7 @@ impl<'a> Creators<'a> {
             request,
             extract: Map::from_iter([(variable.clone(), expression.into())]),
             assertions: vec![success_status(creator)],
-            timeout_ms: None,
-            parallel: None,
+            ..StepSpec::default()
         });
         self.made.insert(creator.endpoint_id, variable.clone());
         Some(variable)

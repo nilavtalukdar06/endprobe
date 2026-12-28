@@ -118,7 +118,9 @@ fn run_case(
             return Ok(Progress::Stopped);
         }
         if passed {
-            passed = run_step(target, case.id, step, variables, contract)?;
+            let is_stopped =
+                || !even_if_stopped && !is_running(target.execution_id).unwrap_or(true);
+            passed = run_step(target, case.id, step, variables, contract, &is_stopped)?;
         } else {
             record_skipped(target, case.id, step)?;
         }

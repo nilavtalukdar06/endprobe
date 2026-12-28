@@ -107,10 +107,8 @@ fn step(
         name: name.into(),
         endpoint_id: Some(context.endpoint_id),
         request,
-        extract: Map::new(),
         assertions,
-        timeout_ms: None,
-        parallel: None,
+        ..StepSpec::default()
     }
 }
 

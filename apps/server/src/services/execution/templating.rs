@@ -13,6 +13,8 @@ const MAX_REPEATED: usize = 100_000;
 pub const UNIQUE: &str = "$unique";
 pub const EMAIL: &str = "$email";
 pub const UUID: &str = "$uuid";
+pub const STARTED: &str = "$started";
+pub const TAKEN: &str = "$taken:";
 
 pub static PLACEHOLDER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\{\{\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*(\|\s*json\s*)?\}\}").unwrap()
@@ -39,6 +41,9 @@ pub fn set_built_ins(variables: &mut Variables) {
     variables.insert(EMAIL.into(), format!("{unique}@example.com"));
     variables.insert(UUID.into(), Uuid::new_v4().to_string());
     variables.insert(UNIQUE.into(), unique);
+    variables.retain(|name, _| !name.starts_with(TAKEN));
+    let now = chrono::Utc::now().timestamp_millis();
+    variables.insert(STARTED.into(), now.to_string());
 }
 
 pub fn repeated(count: u64) -> String {

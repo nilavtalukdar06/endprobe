@@ -5,8 +5,10 @@ use super::registry::{NoArguments, Registry};
 use super::{adds, destroys, read_only, sends};
 use crate::db::{read, write};
 use crate::models::Id;
-use crate::schemas::AssertionSpec;
-use crate::services::webhooks;
+use crate::schemas::{AssertionSpec, EmailResult};
+use crate::services::listener;
+use crate::services::received::Owner;
+use crate::services::webhooks::{self, Waiting};
 
 arguments! {
     struct CreateWebhook {
@@ -33,6 +35,21 @@ arguments! {
         #[serde(default)]
         assertions: Vec<AssertionSpec>,
         #[schemars(description = "Also accept requests that arrived this long before the call")]
+        #[serde(default = "sixty")]
+        #[schemars(range(min = 0, max = 86400))]
+        since_seconds: f64,
+        #[serde(default = "thirty")]
+        #[schemars(range(min = 0, max = 300))]
+        wait_seconds: f64,
+    }
+
+    struct WaitForEmail {
+        #[schemars(description = "Address the email must be sent to; default is any")]
+        to: Option<String>,
+        #[schemars(description = "What the email must match. field is body.subject, body.text, body.html, body.links[n], body.from or headers.<name>")]
+        #[serde(default)]
+        assertions: Vec<AssertionSpec>,
+        #[schemars(description = "Also accept emails that arrived this long before the call")]
         #[serde(default = "sixty")]
         #[schemars(range(min = 0, max = 86400))]
         since_seconds: f64,
@@ -89,7 +106,39 @@ pub fn register(tools: &mut Registry) {
              assertions,
              since_seconds,
              wait_seconds,
-         }| webhooks::wait(webhook_id, &assertions, since_seconds, wait_seconds),
+         }| {
+            let waiting = Waiting {
+                to: None,
+                wanted: &assertions,
+                since_seconds,
+                wait_seconds,
+            };
+            webhooks::wait(Owner::Webhook(webhook_id), &waiting)
+        },
+    );
+    tools.tool(
+        "wait_for_email",
+        "Wait until the API under test sends an email, and return it. Endprobe receives emails by \
+         SMTP while its serve command runs: set the API's SMTP server to the address in smtp, \
+         without encryption and with any login. Nothing is delivered. Inside a test, use a step \
+         with receive.",
+        read_only(),
+        |WaitForEmail {
+             to,
+             assertions,
+             since_seconds,
+             wait_seconds,
+         }| {
+            let waiting = Waiting {
+                to: to.as_deref(),
+                wanted: &assertions,
+                since_seconds,
+                wait_seconds,
+            };
+            let found = webhooks::wait(Owner::Emails, &waiting)?;
+            let smtp = read(listener::smtp_address)?;
+            Ok(EmailResult { found, smtp })
+        },
     );
     tools.tool(
         "replay_webhook",

@@ -4,10 +4,11 @@ mod stats;
 use rusqlite::{Connection, params};
 
 use crate::bail;
+use crate::compat::quoted;
 use crate::db::{self, count, first, select};
 use crate::error::Result;
 use crate::models::{AsJson, Environment, Id, LoadTest, Phase, RunStatus, Time};
-use crate::schemas::{LoadSettings, LoadSummary, LoadTestListItem, LoadTestResult};
+use crate::schemas::{LoadSettings, LoadSummary, LoadTestListItem, LoadTestResult, StepOptions};
 use crate::services::apis::get_api;
 use crate::services::background;
 use crate::services::environments::{
@@ -113,6 +114,15 @@ fn plan(
         ],
     )?;
     let steps = case.steps(db)?;
+    for step in &steps {
+        let options = StepOptions::load(&step.options);
+        if options.receive.is_some() || options.retry_for_seconds.is_some() {
+            bail!(
+                "Step {} waits for something, so the case cannot be used in a load test",
+                quoted(&step.name)
+            );
+        }
+    }
     Ok(Load {
         id,
         target: Target {

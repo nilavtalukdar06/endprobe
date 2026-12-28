@@ -127,9 +127,10 @@ const areas = [
   {
     slug: "webhooks",
     title: "Webhooks",
-    description: "Receive webhooks, wait for them and send them again.",
+    description:
+      "Receive webhooks and emails, wait for them and send webhooks again.",
     tools:
-      "create_webhook list_webhooks wait_for_webhook replay_webhook delete_webhook",
+      "create_webhook list_webhooks wait_for_webhook replay_webhook delete_webhook wait_for_email",
   },
   {
     slug: "validation",

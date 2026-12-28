@@ -531,8 +531,7 @@ pub fn build_workflow(
             request,
             extract,
             assertions,
-            timeout_ms: None,
-            parallel: None,
+            ..StepSpec::default()
         });
     }
 

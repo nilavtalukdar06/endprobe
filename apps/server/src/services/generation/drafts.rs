@@ -37,7 +37,7 @@ pub fn required_variables(steps: &[StepSpec]) -> Vec<String> {
         }
     };
     for step in steps {
-        let request = serde_json::to_string(&step.request).unwrap_or_default();
+        let request = serde_json::to_string(&(&step.request, &step.receive)).unwrap_or_default();
         for found in PLACEHOLDER.captures_iter(&request) {
             note(&found[1], &provided, &mut required);
         }
