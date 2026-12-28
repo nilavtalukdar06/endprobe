@@ -75,6 +75,7 @@ pub fn refused() -> ScriptAction {
 
 pub fn template(path: &str, script: Vec<ScriptAction>) -> RequestTemplate {
     RequestTemplate {
+        auth_as: None,
         method: "GET".into(),
         url: path.into(),
         headers: Map::new(),
@@ -109,11 +110,13 @@ pub fn subscribe(api_id: Id, subscription: Subscription) -> Result<GraphqlSubscr
     script.extend((0..events).map(|_| expect(next.clone(), timeout)));
 
     let request = RequestTemplate {
+        auth_as: None,
         headers: query.headers.unwrap_or_default(),
         use_auth: query.use_auth,
         ..template(&path, script)
     };
     let spec = RequestSpec {
+        auth_as: None,
         method: request.method.clone(),
         url: request.url.clone(),
         headers: Some(request.headers.clone()),

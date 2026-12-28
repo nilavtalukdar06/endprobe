@@ -40,9 +40,15 @@ A completed run can still contain failed tests, so look at the counts too. They 
 
 Failed cases come with their steps. When more than 20 cases passed, they are only counted, in `passed_not_listed`. `get_test_results` with `all_cases: true` lists every one.
 
+## Differences from the document
+
+If the API has a [discovered](/docs/concepts/discovery) document, every response in a run is compared with it. `spec_problems` lists statuses that the document does not mention and responses with another shape, each once, with the number of steps it was seen in.
+
+These do not fail a test. Either the API or its document is wrong, and only you know which.
+
 ## Cookies
 
-Cookies that a response sets are sent with the later steps of the same case, as a browser does. They are left out of a step with `use_auth: false`, and of one that sets its own `Cookie` header. The next case starts without them.
+Cookies that a response sets are sent with the later steps of the same case, as a browser does. They are left out of a step with `use_auth: false`, and of one that sets its own `Cookie` header. The next case starts without them. Each [account](/docs/concepts/authentication#several-accounts) has its own cookies.
 
 ## History
 

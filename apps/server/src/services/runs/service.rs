@@ -9,6 +9,7 @@ use crate::db::first;
 use crate::error::Result;
 use crate::models::{Id, Phase, RunStatus, StepStatus, TestCase, TestSuite};
 use crate::services::apis::get_api;
+use crate::services::checks::contract::Contract;
 use crate::services::environments::{
     ensure_active_environment, get_environment, require_unprotected,
 };
@@ -40,7 +41,8 @@ fn create(
         params![execution_id, suite.id, environment.id, cases.len() as i64],
     )?;
 
-    let plan = plan_run(db, suite, cases)?;
+    let contract = Contract::load(db, suite.api_id, &environment)?;
+    let plan = plan_run(db, suite, cases, contract)?;
     let target = Target {
         execution_id,
         api_id: api.id,

@@ -3,7 +3,7 @@ title: Authentication
 description: Let requests sign in, without showing the credentials
 ---
 
-`configure_auth` sets the authentication of an API's active environment, and replaces any that was there. Credentials are encrypted in the database, and tools do not return them.
+`configure_auth` sets the login of an API's active environment, and replaces any that was there. Credentials are encrypted in the database, and tools do not return them.
 
 ## Types
 
@@ -24,7 +24,7 @@ Set `prefix` if your API expects a word other than `Bearer`.
 }
 ```
 
-`name` is `X-API-Key` and `in` is `header` by default. Use `query` to send the key in the URL.
+`name` is `X-API-Key` and `in` is `header` by default. Use `query` to send the key in the URL, or `cookie` to send it as a cookie with that name.
 
 ### Basic
 
@@ -49,6 +49,40 @@ Set `prefix` if your API expects a word other than `Bearer`.
 This is the client credentials grant. The server fetches the token itself. The client signs in with a Basic header, or in the body if you set `client_auth` to `body`.
 
 Use `auth_type: "none"` to remove the authentication.
+
+## Several accounts
+
+Give a login a `name` to add a further account next to the default one:
+
+```json title="configure_auth"
+{
+  "name": "other_user",
+  "auth_type": "bearer",
+  "credentials": { "token": "…" }
+}
+```
+
+A request then uses it with `auth_as`:
+
+```json title="Step"
+{
+  "name": "Another user cannot read the order",
+  "request": {
+    "method": "GET",
+    "url": "/orders/{{order_id}}",
+    "auth_as": "other_user"
+  },
+  "assertions": [
+    { "field": "status", "operator": "in", "expected": [403, 404] }
+  ]
+}
+```
+
+[Behavior tests](/docs/testing/generating-tests#behavior) use a login whose name contains `other` or `second`.
+
+An account that signs in inside the test needs no stored credentials. Give it `auth_type: "session"`, and set `auth_as` on its login step and on the later ones. Each account keeps its own cookies.
+
+An admin account has to exist in your API already. Endprobe does not write to your database.
 
 ## Sign-in pages
 

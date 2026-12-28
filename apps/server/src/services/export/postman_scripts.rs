@@ -4,6 +4,7 @@ use crate::compat::{dumps, head, text};
 use crate::error::Result;
 use crate::models::{Assertion, Operator};
 use crate::services::execution::extraction::{Segment, path_segments, split_root};
+use crate::services::execution::templating::PLACEHOLDER;
 
 const HELPERS: &str = "\
 let body;
@@ -12,7 +13,24 @@ const get = (node, path) => path.reduce((value, key) =>
     value !== null && typeof value === 'object' &&
     Object.prototype.hasOwnProperty.call(value, key) ? value[key] : undefined, node);
 const header = (name) => pm.response.headers.has(name) ? pm.response.headers.get(name) : undefined;
-const typeOf = (value) => value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;";
+const typeOf = (value) => value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
+const asText = (value) => typeof value === 'string' ? value : JSON.stringify(value);
+const pattern = (text) => text.startsWith('(?i)') ? new RegExp(text.slice(4), 'i') : new RegExp(text);";
+
+const FILL: &str = "\
+const typed = (text) => { try { return JSON.parse(text); } catch (e) { return text; } };
+const fill = (node, actual) => {
+    if (Array.isArray(node)) return node.map((item) => fill(item, actual));
+    if (node !== null && typeof node === 'object') return Object.fromEntries(
+        Object.entries(node).map(([key, item]) => [key, fill(item, actual)]));
+    if (typeof node !== 'string') return node;
+    const whole = /^\\{\\{\\s*([\\w.-]+)\\s*(\\|\\s*json\\s*)?\\}\\}$/.exec(node);
+    if (!whole) return pm.variables.replaceIn(node);
+    const value = String(pm.variables.get(whole[1]));
+    const holdsText = Array.isArray(actual) ? actual.some((item) => typeof item === 'string')
+        : actual === null || actual === undefined || typeof actual === 'string';
+    return whole[2] || !holdsText ? typed(value) : value;
+};";
 
 const SENT: &str = "\
 let sent;
@@ -45,7 +63,10 @@ fn value(source: &str, path: &str) -> Result<String> {
 }
 
 fn check(operator: Operator, expected: &Value) -> String {
-    let want = dumps(expected);
+    let want = match PLACEHOLDER.is_match(&dumps(expected)) {
+        true => format!("fill({}, actual)", dumps(expected)),
+        false => dumps(expected),
+    };
     match operator {
         Operator::Equals => format!("pm.expect(actual).to.eql({want});"),
         Operator::NotEquals => {
@@ -72,11 +93,33 @@ fn check(operator: Operator, expected: &Value) -> String {
              else pm.expect(actual).to.include({want});"
         ),
         Operator::LessThan => format!("pm.expect(actual).to.be.below({want});"),
+        Operator::GreaterThan => format!("pm.expect(actual).to.be.above({want});"),
+        Operator::Length => format!(
+            "pm.expect(typeOf(actual) === 'object' ? Object.keys(actual) : \
+             [...actual]).to.have.lengthOf({want});"
+        ),
+        Operator::Matches | Operator::NotMatches => {
+            let negation = if operator == Operator::Matches {
+                ""
+            } else {
+                "not."
+            };
+            let guard = if negation.is_empty() {
+                ""
+            } else {
+                "if (actual !== undefined) "
+            };
+            format!("{guard}pm.expect(asText(actual)).to.{negation}match(pattern({want}));")
+        }
     }
 }
 
 pub fn test_script(assertions: &[Assertion], extract: &Map<String, Value>) -> Result<Vec<String>> {
     let mut parts = vec![HELPERS.to_string()];
+    let uses_variables = |check: &Assertion| PLACEHOLDER.is_match(&dumps(&check.expected_value));
+    if assertions.iter().any(uses_variables) {
+        parts.push(FILL.to_string());
+    }
     if assertions.is_empty() {
         parts.push(
             "pm.test('status is below 400', () => \

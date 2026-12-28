@@ -9,8 +9,8 @@ use serde_json::{Map, Value, json};
 
 use super::templating::substitute;
 use super::{Secrets, Variables};
-use crate::compat::{dumps, repr, urlencode};
-use crate::db::first;
+use crate::compat::{dumps, quoted, repr, urlencode};
+use crate::db::{first, select};
 use crate::error::Result;
 use crate::models::{AsJson, AuthProfile, AuthType, Environment, Id};
 use crate::security::{decrypt_value, encrypt_value};
@@ -19,6 +19,7 @@ use crate::services::http::{NetworkError, client, header_map, read_body};
 use crate::services::validation::require_http_url;
 use crate::{bail, tool_error};
 
+pub const DEFAULT: &str = "default";
 const MAX_TOKEN_RESPONSE: usize = 1024 * 1024;
 
 pub enum Credentials {
@@ -29,13 +30,21 @@ pub enum Credentials {
     ApiKey {
         key: String,
         name: String,
-        in_query: bool,
+        place: KeyPlace,
     },
     Basic {
         username: String,
         password: String,
     },
     OAuth2(OAuth2),
+    Session,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum KeyPlace {
+    Header,
+    Query,
+    Cookie,
 }
 
 pub struct OAuth2 {
@@ -60,7 +69,7 @@ fn fields(auth_type: AuthType) -> &'static [(&'static str, Field)] {
         AuthType::ApiKey => &[
             ("key", Required),
             ("name", Default("X-API-Key")),
-            ("in", OneOf(&["header", "query"])),
+            ("in", OneOf(&["header", "query", "cookie"])),
         ],
         AuthType::Basic => &[("username", Required), ("password", Required)],
         AuthType::OAuth2 => &[
@@ -70,6 +79,7 @@ fn fields(auth_type: AuthType) -> &'static [(&'static str, Field)] {
             ("scope", Optional),
             ("client_auth", OneOf(&["basic", "body"])),
         ],
+        AuthType::Session => &[],
     }
 }
 
@@ -131,7 +141,11 @@ impl Credentials {
             AuthType::ApiKey => Credentials::ApiKey {
                 key: text("key"),
                 name: text("name"),
-                in_query: text("in") == "query",
+                place: match text("in").as_str() {
+                    "query" => KeyPlace::Query,
+                    "cookie" => KeyPlace::Cookie,
+                    _ => KeyPlace::Header,
+                },
             },
             AuthType::Basic => Credentials::Basic {
                 username: text("username"),
@@ -144,6 +158,7 @@ impl Credentials {
                 scope: optional("scope").filter(|scope| !scope.is_empty()),
                 in_body: text("client_auth") == "body",
             }),
+            AuthType::Session => Credentials::Session,
         })
     }
 
@@ -153,18 +168,52 @@ impl Credentials {
             Credentials::ApiKey { key, .. } => key,
             Credentials::Basic { password, .. } => password,
             Credentials::OAuth2(credentials) => &credentials.client_secret,
+            Credentials::Session => return Secrets::new(),
         };
         Secrets::from([secret.clone()])
     }
 }
 
-pub fn find_profile(db: &Connection, environment_id: Id) -> Result<Option<AuthProfile>> {
-    first(db, "WHERE environment_id = ?", [environment_id])
+pub fn list_profiles(db: &Connection, environment_id: Id) -> Result<Vec<AuthProfile>> {
+    select(
+        db,
+        "WHERE environment_id = ? ORDER BY name != 'default', name",
+        [environment_id],
+    )
+}
+
+pub fn find_profile(
+    db: &Connection,
+    environment_id: Id,
+    name: Option<&str>,
+) -> Result<Option<AuthProfile>> {
+    let found = first(
+        db,
+        "WHERE environment_id = ? AND name = ?",
+        params![environment_id, name.unwrap_or(DEFAULT)],
+    )?;
+    if let (None, Some(name)) = (&found, name) {
+        let known: Vec<_> = list_profiles(db, environment_id)?
+            .into_iter()
+            .map(|profile| profile.name)
+            .collect();
+        bail!(
+            "This environment has no login named {}; add it with configure_auth and name. Known: {}",
+            quoted(name),
+            if known.is_empty() {
+                "none".to_string()
+            } else {
+                known.join(", ")
+            }
+        );
+    }
+    Ok(found)
 }
 
 pub fn save_profile(
     db: &Connection,
     environment: &Environment,
+    name: &str,
     auth: Option<(AuthType, &Map<String, Value>)>,
 ) -> Result<()> {
     let completed = match auth {
@@ -172,8 +221,8 @@ pub fn save_profile(
         None => None,
     };
     db.execute(
-        "DELETE FROM auth_profiles WHERE environment_id = ?",
-        [environment.id],
+        "DELETE FROM auth_profiles WHERE environment_id = ? AND name = ?",
+        params![environment.id, name],
     )?;
     if let Some((auth_type, credentials)) = completed {
         let encrypted = encrypt_value(&dumps(&credentials.into()))?;
@@ -184,7 +233,7 @@ pub fn save_profile(
                 Id::new(),
                 environment.api_id,
                 environment.id,
-                auth_type,
+                name,
                 auth_type,
                 AsJson(&json!({"encrypted": encrypted})),
             ],
@@ -323,7 +372,7 @@ mod tests {
         );
         assert_eq!(
             problems(AuthType::ApiKey, json!({"key": "k", "in": "body"})),
-            "Invalid api_key credentials: in: Input should be 'header' or 'query'"
+            "Invalid api_key credentials: in: Input should be 'header' or 'query' or 'cookie'"
         );
     }
 

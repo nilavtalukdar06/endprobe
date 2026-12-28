@@ -1,17 +1,21 @@
 use std::collections::{BTreeMap, HashSet};
 
 use indexmap::IndexMap;
+use regex::Regex;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::{Value, json};
 
 use super::apis::get_api;
 use super::execution::websocket;
 use super::generation::drafts::required_variables;
+use super::runs::plan::parallel_of;
 use super::validation::require_name;
 use crate::compat::{dumps, quoted};
 use crate::db::{count, first, select};
 use crate::error::Result;
-use crate::models::{Api, AsJson, Assertion, Id, Level, Phase, TestCase, TestSuite, TestType};
+use crate::models::{
+    Api, AsJson, Assertion, Id, Level, Operator, Phase, TestCase, TestSuite, TestType,
+};
 use crate::schemas::{
     AssertionSpec, BaselineSummary, Deleted, StepSpec, TestCaseBody, TestCaseDetails, TestCaseSpec,
     TestCaseSummary, TestSuiteSummary,
@@ -19,6 +23,7 @@ use crate::schemas::{
 use crate::{bail, tool_error};
 
 const MAX_LISTED: usize = 20;
+const MAX_PARALLEL: usize = 50;
 
 pub fn get_suite(db: &Connection, suite_id: Id) -> Result<TestSuite> {
     first(db, "WHERE id = ?", [suite_id])?
@@ -83,6 +88,28 @@ fn check_endpoints<'a>(
     Ok(())
 }
 
+fn check_options(spec: &StepSpec) -> Result<()> {
+    let name = quoted(&spec.name);
+    if let Some(parallel) = spec.parallel {
+        if !(2..=MAX_PARALLEL).contains(&parallel) {
+            bail!("Step {name}: parallel must be between 2 and {MAX_PARALLEL}");
+        }
+        if spec.request.websocket.is_some() {
+            bail!("Step {name}: parallel does not work with a websocket script");
+        }
+    }
+    for assertion in &spec.assertions {
+        if let (Operator::Matches | Operator::NotMatches, Some(pattern)) =
+            (assertion.operator, assertion.expected.as_str())
+            && !pattern.contains("{{")
+            && let Err(error) = Regex::new(pattern)
+        {
+            bail!("Step {name}: the pattern is not valid: {error}");
+        }
+    }
+    Ok(())
+}
+
 fn set_steps(db: &Connection, case_id: Id, specs: &[StepSpec]) -> Result<()> {
     let case = get_case(db, case_id)?;
     let steps = case.steps(db)?;
@@ -96,6 +123,7 @@ fn set_steps(db: &Connection, case_id: Id, specs: &[StepSpec]) -> Result<()> {
             websocket::check(script, &spec.request.method, &spec.request.body)
                 .map_err(|error| tool_error!("Step {}: {error}", quoted(&spec.name)))?;
         }
+        check_options(spec)?;
     }
     for (number, spec) in specs.iter().enumerate() {
         let step_id = match steps.get(number) {
@@ -116,13 +144,14 @@ fn set_steps(db: &Connection, case_id: Id, specs: &[StepSpec]) -> Result<()> {
         };
         db.execute(
             "UPDATE test_steps SET name = ?, endpoint_id = ?, request_config = ?,
-             extract_variables = ?, timeout_ms = ? WHERE id = ?",
+             extract_variables = ?, timeout_ms = ?, options = ? WHERE id = ?",
             params![
                 spec.name,
                 spec.endpoint_id,
                 AsJson(&json!(spec.request)),
                 AsJson(&extract),
                 spec.timeout_ms,
+                AsJson(&spec.options()),
                 step_id
             ],
         )?;
@@ -314,6 +343,7 @@ fn step_specs(db: &Connection, case: &TestCase) -> Result<Vec<StepSpec>> {
                 .cloned()
                 .unwrap_or_default(),
             timeout_ms: step.timeout_ms,
+            parallel: parallel_of(&step.options),
         });
     }
     Ok(steps)

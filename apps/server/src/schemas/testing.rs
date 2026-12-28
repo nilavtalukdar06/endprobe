@@ -10,9 +10,14 @@ use crate::models::{Id, Level, Operator, Phase, TestType, Time};
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AssertionSpec {
-    #[schemars(description = "status, duration_ms, headers.<name> or body.<path>")]
+    #[schemars(
+        description = "status, duration_ms, headers.<name>, cookies.<name> or body.<path>. With parallel also succeeded, the number of 2xx replies, and statuses"
+    )]
     pub field: String,
     pub operator: Operator,
+    #[schemars(
+        description = "May use {{variables}}. length compares a length; matches and not_matches take a regular expression, applied to JSON text for an object or list"
+    )]
     #[serde(default)]
     pub expected: Value,
 }
@@ -45,6 +50,9 @@ pub struct RequestTemplate {
     pub body: Value,
     #[serde(default = "yes")]
     pub use_auth: bool,
+    #[schemars(description = "Send as this login from configure_auth in place of the default one")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_as: Option<String>,
     #[schemars(
         description = "Open a WebSocket at url and follow a script, with method GET and no body. Assert on body.replies[n] (the message that met the nth expect), body.messages[n].data and body.close_code; status is 101 once connected"
     )]
@@ -68,6 +76,21 @@ pub struct StepSpec {
     #[serde(default)]
     #[schemars(extend("exclusiveMinimum" = 0))]
     pub timeout_ms: Option<i64>,
+    #[schemars(
+        description = "Send the same request this many times at once, to find race conditions. Assertions apply to every reply; use succeeded and statuses for all of them together"
+    )]
+    #[schemars(range(min = 2, max = 50))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parallel: Option<usize>,
+}
+
+impl StepSpec {
+    pub fn options(&self) -> Value {
+        match self.parallel {
+            Some(parallel) => serde_json::json!({"parallel": parallel}),
+            None => Value::Null,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]

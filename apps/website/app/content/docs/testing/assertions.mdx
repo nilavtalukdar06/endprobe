@@ -21,26 +21,42 @@ An assertion names a field of the response, an operator and an expected value.
 
 ## Fields
 
-| Field            | Checks                                          |
-| ---------------- | ----------------------------------------------- |
-| `status`         | The status code                                 |
-| `headers.<name>` | A header, in any letter case                    |
-| `body.<path>`    | A value in the body, such as `body.items[0].id` |
-| `cookies.<name>` | A cookie that the response sets                 |
-| `duration_ms`    | How long the request took                       |
+| Field            | Checks                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `status`         | The status code                                                                                                                |
+| `headers.<name>` | A header, in any letter case                                                                                                   |
+| `body.<path>`    | A value in the body, such as `body.items[0].id`                                                                                |
+| `cookies.<name>` | A cookie that the response sets                                                                                                |
+| `duration_ms`    | How long the request took                                                                                                      |
+| `succeeded`      | How many of several [simultaneous requests](/docs/testing/writing-tests#send-a-request-several-times-at-once) got a 2xx status |
+| `statuses`       | The status codes of all of them                                                                                                |
 
 ## Operators
 
-| Operator     | Passes when                                                                          |
-| ------------ | ------------------------------------------------------------------------------------ |
-| `equals`     | The value is the same                                                                |
-| `not_equals` | The value is different, or missing                                                   |
-| `in`         | The value is one of a list                                                           |
-| `not_in`     | The value is not in a list, or is missing                                            |
-| `exists`     | The field is there. With `expected: false`, when it is not                           |
-| `type`       | The value is a `string`, `number`, `integer`, `boolean`, `object`, `array` or `null` |
-| `contains`   | Text contains a part, a list contains an item, or an object has a key                |
-| `less_than`  | The number is smaller                                                                |
+| Operator       | Passes when                                                                          |
+| -------------- | ------------------------------------------------------------------------------------ |
+| `equals`       | The value is the same                                                                |
+| `not_equals`   | The value is different, or missing                                                   |
+| `in`           | The value is one of a list                                                           |
+| `not_in`       | The value is not in a list, or is missing                                            |
+| `exists`       | The field is there. With `expected: false`, when it is not                           |
+| `type`         | The value is a `string`, `number`, `integer`, `boolean`, `object`, `array` or `null` |
+| `contains`     | Text contains a part, a list contains an item, or an object has a key                |
+| `less_than`    | The number is smaller                                                                |
+| `greater_than` | The number is larger                                                                 |
+| `length`       | Text, a list or an object has this many characters, items or keys                    |
+| `matches`      | Text matches a regular expression. Objects and lists are compared as JSON            |
+| `not_matches`  | It does not match, or is missing                                                     |
+
+## Compare with an earlier value
+
+Expected values can use [variables](/docs/concepts/variables), so a test can check that it reads back what it sent:
+
+```json title="Assertion"
+{ "field": "body.id", "operator": "equals", "expected": "{{order_id}}" }
+```
+
+An `extract` can also take a value from the request itself, such as `request.body.email`.
 
 ## Try one on a response
 

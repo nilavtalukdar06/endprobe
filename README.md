@@ -273,10 +273,10 @@ Ask your agent in plain words. The tools it uses are shown in brackets.
 
    (`configure_auth`)
 
-4. > Generate happy path, edge case and security tests for the orders endpoints,
-   > and save them as a suite called "orders".
+4. > Generate happy path, edge case, security and behavior tests for the orders
+   > endpoints, and save them as a suite called "orders". Then fuzz them.
 
-   (`generate_test_cases`, `save_test_suite`)
+   (`generate_test_cases`, `generate_behavior_tests`, `save_test_suite`, `fuzz_endpoint`)
 
 5. > Run the suite and explain any failures.
 
@@ -321,9 +321,9 @@ A test case has a `phase`: `test` (the default), `setup` or `cleanup`.
 ### Authentication
 
 `configure_auth` sets the authentication of an API's active environment.
-Supported types are bearer token, API key (header or query), basic and OAuth 2.0
+Supported types are bearer token, API key (header, query or cookie), basic and OAuth 2.0
 client credentials. For sign-in pages, get a token first or log in from a setup
-case.
+case. Give a login a name, such as `other_user`, to test with several accounts.
 
 ## Mock servers and webhooks
 
@@ -344,7 +344,7 @@ Services on the internet cannot reach your computer without a tunnel. The
 
 ## Tool reference
 
-There are 77 tools.
+There are 79 tools.
 
 | Area                  | Tools                                                                                                                                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -355,7 +355,7 @@ There are 77 tools.
 | Load testing          | `run_load_test` `get_load_test_results` `list_load_tests` `stop_load_test`                                                                                                                                                       |
 | Mock servers          | `create_mock_server` `list_mock_servers` `set_mock_response` `reset_mock_server` `delete_mock_server` `list_received_requests` `get_received_request`                                                                            |
 | Webhooks              | `create_webhook` `list_webhooks` `wait_for_webhook` `replay_webhook` `delete_webhook`                                                                                                                                            |
-| Writing tests         | `generate_test_cases` `generate_edge_cases` `generate_security_tests` `generate_workflow_tests` `get_generated_tests` `save_test_suite` `add_test_cases` `list_test_suites` `get_test_case` `update_test_case` `delete_test_case` `delete_test_suite` `get_test_coverage` |
+| Writing tests         | `generate_test_cases` `generate_edge_cases` `generate_security_tests` `generate_behavior_tests` `generate_workflow_tests` `fuzz_endpoint` `get_generated_tests` `save_test_suite` `add_test_cases` `list_test_suites` `get_test_case` `update_test_case` `delete_test_case` `delete_test_suite` `get_test_coverage` |
 | Running tests         | `run_test_suite` `run_test_case` `run_test_scenario` `rerun_failed_tests` `stop_test_execution` `get_test_results` `list_test_executions` `clear_history`                                                                        |
 | Validation            | `validate_response_schema` `assert_response` `compare_responses` `validate_api_contract`                                                                                                                                         |
 | Analysis              | `analyze_failure` `get_failure_details` `create_baseline` `delete_baseline` `detect_regressions` `generate_test_report`                                                                                                          |

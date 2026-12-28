@@ -121,7 +121,7 @@ fn plan(
             environment_id: environment.id,
         },
         step_names: steps.into_iter().map(|step| step.name).collect(),
-        plan: plan_run(db, &suite, &[case])?,
+        plan: plan_run(db, &suite, &[case], None)?,
         settings,
     })
 }

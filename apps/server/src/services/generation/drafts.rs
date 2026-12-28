@@ -31,12 +31,20 @@ fn drafts() -> MutexGuard<'static, VecDeque<Draft>> {
 pub fn required_variables(steps: &[StepSpec]) -> Vec<String> {
     let mut provided = HashSet::new();
     let mut required = Vec::new();
+    let note = |name: &str, provided: &HashSet<String>, required: &mut Vec<String>| {
+        if !provided.contains(name) && !required.iter().any(|known| known == name) {
+            required.push(name.to_string());
+        }
+    };
     for step in steps {
         let request = serde_json::to_string(&step.request).unwrap_or_default();
         for found in PLACEHOLDER.captures_iter(&request) {
-            let name = found[1].to_string();
-            if !provided.contains(&name) && !required.contains(&name) {
-                required.push(name);
+            note(&found[1], &provided, &mut required);
+        }
+        let expected = step.assertions.iter().map(|check| &check.expected);
+        for expected in expected.filter_map(|expected| serde_json::to_string(expected).ok()) {
+            for found in PLACEHOLDER.captures_iter(&expected) {
+                note(&found[1], &provided, &mut required);
             }
         }
         provided.extend(step.extract.keys().map(|name| variable_name(name)));
