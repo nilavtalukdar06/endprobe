@@ -5,7 +5,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::{VariableInfo, variable_infos};
+use super::{VariableInfo, WebSocketScript, variable_infos};
 use crate::error::Result;
 use crate::models::{Environment, Id, Time};
 
@@ -80,6 +80,9 @@ pub struct RequestSpec {
     #[schemars(description = "False sends without configured auth")]
     #[serde(default = "yes")]
     pub use_auth: bool,
+    #[serde(default)]
+    #[schemars(skip)]
+    pub websocket: Option<WebSocketScript>,
 }
 
 #[derive(Serialize, JsonSchema)]

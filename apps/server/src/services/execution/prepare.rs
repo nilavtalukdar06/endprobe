@@ -8,6 +8,7 @@ use url::Url;
 use super::auth::{Credentials, OAuth2, basic_header, find_profile, resolve_credentials};
 use super::multipart::{self, is_multipart};
 use super::templating::{substitute, substitute_text};
+use super::websocket::{self, Context, Conversation, to_http, to_websocket};
 use super::{Secrets, Variables};
 use crate::compat::{dumps, quoted, text, urlencode, urlencode_body};
 use crate::error::Result;
@@ -32,6 +33,7 @@ pub struct PreparedRequest {
     pub oauth2: Option<OAuth2>,
     pub secrets: Secrets,
     pub sensitive_headers: Vec<String>,
+    pub websocket: Option<Conversation>,
 }
 
 impl PreparedRequest {
@@ -46,6 +48,28 @@ impl PreparedRequest {
             Some(header) => header.1 = value,
             None => self.headers.push((name.to_string(), value)),
         }
+    }
+
+    pub fn oauth2_in_use(&self) -> Option<&OAuth2> {
+        let mut inner = self.websocket.iter().flat_map(Conversation::requests);
+        let inner = || inner.find_map(|request| request.oauth2.as_ref());
+        self.oauth2.as_ref().or_else(inner)
+    }
+
+    pub fn use_token(&mut self, token: String) {
+        for request in self
+            .websocket
+            .iter_mut()
+            .flat_map(Conversation::requests_mut)
+        {
+            if request.oauth2.is_some() {
+                request.set_header("Authorization", format!("Bearer {token}"));
+            }
+        }
+        if self.oauth2.is_some() {
+            self.set_header("Authorization", format!("Bearer {token}"));
+        }
+        self.secrets.insert(token);
     }
 
     pub fn header_pairs(&self) -> impl Iterator<Item = (&String, String)> {
@@ -97,6 +121,9 @@ fn parse_url(url: &str) -> Result<Url> {
     if url.chars().any(|c| c.is_ascii_control()) {
         bail!("Invalid URL: it contains a non-printable character");
     }
+    if to_http(url).is_some() {
+        bail!("A ws:// or wss:// URL needs execute_websocket, or a step with a websocket script");
+    }
     let wrong_kind = || tool_error!("url must be an absolute http(s) URL, or relative with api_id");
     let parsed = Url::parse(url).map_err(|error| match error {
         url::ParseError::RelativeUrlWithoutBase | url::ParseError::EmptyHost => wrong_kind(),
@@ -119,6 +146,11 @@ pub fn prepare_request(
     let method = spec.method.trim().to_uppercase();
     if method.is_empty() || !method.chars().all(|c| c.is_ascii_uppercase()) {
         bail!("Invalid HTTP method {}", quoted(&spec.method));
+    }
+
+    if let Some(script) = &spec.websocket {
+        websocket::check(script, &spec.method, &spec.body)?;
+        websocket::check_headers(spec.headers.iter().flat_map(Map::keys))?;
     }
 
     let mut url = spec.url.trim().to_string();
@@ -147,6 +179,9 @@ pub fn prepare_request(
         params = substitute(&params, &variables)?;
         body = substitute(&body, &variables)?;
 
+        if spec.websocket.is_some() {
+            url = to_http(&url).unwrap_or(url);
+        }
         let base = environment
             .as_ref()
             .map_or(api.base_url, |e| e.base_url.clone());
@@ -154,6 +189,8 @@ pub fn prepare_request(
             url = format!("{base}/{}", url.trim_start_matches('/'));
         }
         base_url = Some(base);
+    } else if spec.websocket.is_some() {
+        url = to_http(&url).unwrap_or(url);
     }
     url = add_query(&url, &query_pairs(params.as_object()));
 
@@ -182,12 +219,28 @@ pub fn prepare_request(
         oauth2: None,
         secrets,
         sensitive_headers: Vec::new(),
+        websocket: None,
     };
     if let (true, Some(environment)) = (spec.use_auth, &environment) {
         apply_auth(db, environment, &variables, &mut prepared)?;
     }
     if !prepared.has_header("User-Agent") {
         prepared.set_header("User-Agent", "endprobe".into());
+    }
+    if let Some(script) = &spec.websocket {
+        let context = Context {
+            api_id: spec.api_id,
+            environment: environment.as_ref(),
+            variables: &variables,
+        };
+        let (conversation, body) = websocket::plan(db, script, &context)?;
+        for request in conversation.requests() {
+            prepared.secrets.extend(request.secrets.iter().cloned());
+        }
+        prepared.url = to_websocket(&prepared.url);
+        prepared.websocket = Some(conversation);
+        prepared.body = body;
+        return Ok(prepared);
     }
     prepared.content = encode_body(&mut prepared)?;
     Ok(prepared)

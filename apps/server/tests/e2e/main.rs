@@ -19,3 +19,4 @@ mod tools;
 mod uploads;
 mod validation;
 mod webhooks;
+mod websocket;

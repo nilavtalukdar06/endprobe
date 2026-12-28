@@ -133,7 +133,7 @@ impl Users<'_> {
             if !self.control.wait_for_slot() {
                 return Ok(());
             }
-            let attempt = self.send(step, &mut variables)?;
+            let mut attempt = self.send(step, &mut variables)?;
             let name = &self.load.step_names[index];
             if !attempt.was_sent() {
                 let reason = attempt.explain().unwrap_or_default();
@@ -147,6 +147,7 @@ impl Users<'_> {
                 latency_ms: attempt.latency_ms(),
                 status: attempt.status_code(),
                 passed: attempt.passed,
+                conversation: attempt.take_timing(),
             });
             self.note_connection(&attempt);
             if let Some(reason) = attempt.explain() {

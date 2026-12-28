@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 
@@ -7,7 +9,10 @@ use super::{adds, destroys, read_only, sends};
 use crate::db::{read, write};
 use crate::error::Result;
 use crate::models::{AuthType, Environment, Id};
-use crate::schemas::{AuthConfigured, EnvironmentVariables, RequestSpec, Strings, strings_schema};
+use crate::schemas::{
+    AuthConfigured, EnvironmentVariables, Params, RequestSpec, ScriptAction, Strings,
+    WebSocketScript, optional_strings, strings_schema,
+};
 use crate::services::apis::get_api;
 use crate::services::environments::{ensure_active_environment, upsert_variables};
 use crate::services::execution::{auth, extraction, records, runner};
@@ -72,10 +77,41 @@ arguments! {
         secret: Option<bool>,
     }
 
+    struct ExecuteWebSocket {
+        #[schemars(description = "ws:// or wss:// URL, or a path when api_id is given")]
+        url: String,
+        #[schemars(description = "Subprotocols to offer the server")]
+        #[serde(default)]
+        protocols: Vec<String>,
+        #[schemars(description = "What to do, in order; empty only connects. The connection is closed at the end")]
+        #[serde(default)]
+        script: Vec<ScriptAction>,
+        #[serde(default)]
+        #[schemars(schema_with = "optional_strings")]
+        headers: Option<Strings>,
+        #[schemars(description = "Query parameters")]
+        #[serde(default)]
+        params: Option<Params>,
+        #[schemars(description = "Use this API's base URL, auth and {{variables}}")]
+        #[serde(default)]
+        api_id: Option<Id>,
+        #[schemars(description = "False connects without configured auth")]
+        #[serde(default = "crate::schemas::yes")]
+        use_auth: bool,
+        #[schemars(description = "Limit for the whole conversation")]
+        #[schemars(range(min = 1, max = 300_000))]
+        #[serde(default = "half_minute")]
+        timeout_ms: u64,
+    }
+
     struct OneExecution {
         #[schemars(description = "ID of an executed request")]
         execution_id: Id,
     }
+}
+
+fn half_minute() -> u64 {
+    30_000
 }
 
 fn active_environment(db: &Connection, api_id: Id) -> Result<Environment> {
@@ -95,6 +131,36 @@ pub fn register(tools: &mut Registry) {
          returned in the order given.",
         sends(),
         |ExecuteBatch { requests }| runner::run_batch(&requests),
+    );
+    tools.tool(
+        "execute_websocket",
+        "Open a WebSocket, follow a script of messages to send and to wait for, and close it. The \
+         response body lists every message with its time, the replies that met each expect, and \
+         the close code. The same protocols and script go in the websocket field of a test step's \
+         request.",
+        sends(),
+        |ExecuteWebSocket {
+             url,
+             protocols,
+             script,
+             headers,
+             params,
+             api_id,
+             use_auth,
+             timeout_ms,
+         }| {
+            let spec = RequestSpec {
+                method: "GET".into(),
+                url,
+                headers,
+                params,
+                body: Value::Null,
+                api_id,
+                use_auth,
+                websocket: Some(WebSocketScript { protocols, script }),
+            };
+            runner::run_within(&spec, Duration::from_millis(timeout_ms))
+        },
     );
     tools.tool(
         "configure_auth",

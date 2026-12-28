@@ -100,6 +100,7 @@ impl Baseline<'_> {
             }
         });
         RequestTemplate {
+            websocket: None,
             method: operation.method.clone(),
             url: format!("{}{path}", self.context.path_prefix),
             headers: self.headers.clone(),
