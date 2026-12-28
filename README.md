@@ -197,8 +197,7 @@ Your data is kept, and the database is upgraded if needed.
 
 ### Moving from api-testing
 
-The server and plugin were called `api-testing` before version 0.2.0, and kept
-their data in a Docker volume called `api-testing-data`. To move:
+The server and plugin used to be called `api-testing`, and kept their data in a Docker volume called `api-testing-data`. To move:
 
 1. Close your MCP clients and update, as above.
 2. Copy your data. The old volume is not changed:
