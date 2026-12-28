@@ -128,6 +128,21 @@ static NOT_A_WEBSOCKET: Cause = Cause {
     explanation: "The server answered but did not open a WebSocket.",
     next_step: "Check the URL's path and the subprotocols.",
 };
+static TEST_DATA_CONFLICT: Cause = Cause {
+    category: "test_data_conflict",
+    severity: Level::Low,
+    likely_api_defect: false,
+    explanation: "The API answered 409 because the data clashes with a record that already exists.",
+    next_step: "Use {{$unique}}, {{$email}} or {{$uuid}} for the value that must be unique, or \
+        clean up what earlier runs created.",
+};
+static RATE_LIMITED: Cause = Cause {
+    category: "rate_limited",
+    severity: Level::Low,
+    likely_api_defect: false,
+    explanation: "The API answered 429 because it received too many requests.",
+    next_step: "Raise or switch off the limit on the test server, or wait before running again.",
+};
 static MISSING_VARIABLE: Cause = Cause {
     category: "missing_variable",
     severity: Level::Low,
@@ -189,6 +204,10 @@ fn classify(test_type: TestType, run: &StepRun) -> &'static Cause {
     let any_failed = run.failed_checks().next().is_some();
 
     match status {
+        429 if !expected.contains(&429) => &RATE_LIMITED,
+        409 if !expected.is_empty() && expected.iter().all(|code| *code < 400) => {
+            &TEST_DATA_CONFLICT
+        }
         500.. => &SERVER_ERROR,
         ..=399 if test_type == TestType::Security && any_failed => &SECURITY_GAP,
         _ if !expected.is_empty() && !expected.contains(&status) => match status {

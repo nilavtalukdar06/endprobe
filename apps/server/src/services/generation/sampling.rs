@@ -1,6 +1,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::compat::{get, head, length, truthy};
+use crate::services::execution::templating::repeated;
 
 pub type Schema = Map<String, Value>;
 
@@ -132,10 +133,6 @@ pub fn is_file(schema: &Schema) -> bool {
     is("type", "file") || is("format", "binary") || schema.contains_key("contentMediaType")
 }
 
-pub fn string_of_length(length: u64) -> String {
-    "a".repeat(length as usize)
-}
-
 pub fn sample(schema: &Value) -> Value {
     sample_at(schema, 0, false)
 }
@@ -197,7 +194,7 @@ fn sample_at(schema: &Value, depth: usize, is_response: bool) -> Value {
         Some("integer") => number(&schema, true),
         Some("number") => number(&schema, false),
         Some("boolean") => true.into(),
-        _ => string(&schema),
+        _ => string(&schema, is_response),
     }
 }
 
@@ -267,7 +264,7 @@ pub fn bounds(schema: &Schema) -> (Option<Value>, Option<Value>) {
     )
 }
 
-fn string(schema: &Schema) -> Value {
+fn string(schema: &Schema, is_response: bool) -> Value {
     let limit = |key: &str| schema.get(key).and_then(Value::as_u64);
     let format = schema
         .get("format")
@@ -276,10 +273,14 @@ fn string(schema: &Schema) -> Value {
     let mut value = format_sample(format).unwrap_or("string").to_string();
     let least = limit("minLength").unwrap_or(0).min(MAX_GENERATED_LENGTH);
     let missing = least.saturating_sub(length(&value) as u64);
-    value.push_str(&string_of_length(missing));
+    if is_response {
+        value.push_str(&"a".repeat(missing as usize));
+    } else {
+        value.push_str(&repeated(missing));
+    }
     match limit("maxLength") {
-        Some(most) => head(&value, most as usize).into(),
-        None => value.into(),
+        Some(most) if missing == 0 => head(&value, most as usize).into(),
+        _ => value.into(),
     }
 }
 
@@ -318,6 +319,10 @@ mod tests {
             (
                 json!({"type": "array", "minItems": 2, "items": {"type": "integer"}}),
                 json!([1, 1]),
+            ),
+            (
+                json!({"type": "string", "minLength": 100}),
+                json!("string{{$repeat:a:94}}"),
             ),
             (json!({"enum": ["b", "a"]}), json!("b")),
             (

@@ -100,6 +100,8 @@ pub struct EnvironmentInfo {
     name: String,
     base_url: String,
     is_active: bool,
+    #[schemars(description = "Test runs and load tests need allow_protected here.")]
+    is_protected: bool,
     variables: Vec<VariableInfo>,
     created_at: Time,
 }
@@ -112,6 +114,7 @@ impl EnvironmentInfo {
             name: environment.name.clone(),
             base_url: environment.base_url.clone(),
             is_active: environment.is_active,
+            is_protected: environment.is_protected,
             variables: variable_infos(db, environment)?,
             created_at: environment.created_at,
         })

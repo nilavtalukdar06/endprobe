@@ -83,17 +83,17 @@ fn generated_suite() {
     let api = c.register("shop", &mock.url);
     c.ok("discover_api", json!({"api_id": api}));
     let ids = c.endpoints(&api);
-    let made = c.ok(
+    let made = c.drafts(
         "generate_workflow_tests",
         json!({"api_id": api, "workflow_description": "sign up, then log in, then create an order, then get the order"}),
     );
     let flow = &made["test_cases"][0];
-    let edges = c.ok(
+    let edges = c.drafts(
         "generate_edge_cases",
         json!({"endpoint_id": ids["POST /orders"]}),
     );
     let edges = each(&edges["test_cases"], "draft_id");
-    let security = c.ok(
+    let security = c.drafts(
         "generate_security_tests",
         json!({"endpoint_id": ids["GET /orders/{id}"]}),
     );
@@ -109,34 +109,19 @@ fn generated_suite() {
         |draft: &Value| named(&suite["test_cases"], text(&draft["name"]))["test_case_id"].clone();
     let scenario = json!({"scenario_id": id(flow)});
 
-    let run = c.ok("run_test_scenario", scenario.clone());
-    assert_eq!(
-        (&run["status"], &run["failed"]),
-        (&json!("completed"), &json!(1))
-    );
-    let steps = &run["test_cases"][0]["steps"];
-    assert_eq!(
-        each(steps, "status"),
-        ["failed", "skipped", "skipped", "skipped"]
-    );
-    assert!(text(&steps[0]["error"]).contains("{{email}}"));
-
-    c.ok(
-        "set_request_variables",
-        json!({"api_id": api, "variables": {"email": "a@b.test", "password": "password-123"}}),
-    );
     let run = c.ok("run_test_scenario", scenario);
     assert_eq!(run["passed"], 1);
     assert_eq!(run["test_cases"][0]["steps"], json!([]));
     let details = c.ok("get_api_details", json!({"api_id": api}));
-    assert_eq!(
-        each(&details["environments"][0]["variables"], "key"),
-        ["email", "password"]
-    );
+    assert_eq!(details["environments"][0]["variables"], json!([]));
 
     c.ok(
         "configure_auth",
         json!({"api_id": api, "auth_type": "bearer", "credentials": {"token": TOKEN}}),
+    );
+    c.ok(
+        "set_request_variables",
+        json!({"api_id": api, "variables": {"userId": "1"}, "secret": false}),
     );
     let run = c.ok("run_test_suite", json!({"suite_id": suite_id}));
     assert_eq!(

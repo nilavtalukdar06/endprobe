@@ -16,6 +16,7 @@ use crate::schemas::{LoadSettings, LoadSummary};
 use crate::services::background::lock;
 use crate::services::execution::Variables;
 use crate::services::execution::send::SharedToken;
+use crate::services::execution::templating::set_built_ins;
 use crate::services::http::client;
 use crate::services::runs::plan::{PlannedCase, PlannedStep, RunPlan};
 use crate::services::runs::runner::Target;
@@ -129,6 +130,7 @@ impl Users<'_> {
 
     fn iterate(&self, case: &PlannedCase, tally: &mut Tally) -> Result<()> {
         let mut variables = self.variables.clone();
+        set_built_ins(&mut variables);
         for (index, step) in case.steps.iter().enumerate() {
             if !self.control.wait_for_slot() {
                 return Ok(());
@@ -191,6 +193,7 @@ fn run_once(
 ) -> Result<Option<String>> {
     let mut problem = None;
     for case in cases {
+        set_built_ins(variables);
         for step in &case.steps {
             if may_stop && !is_running(load.id)? {
                 return Ok(problem);

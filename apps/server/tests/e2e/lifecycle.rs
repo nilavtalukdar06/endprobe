@@ -483,7 +483,7 @@ fn coverage() {
     );
     assert_eq!(empty["coverage_percent"], 0.0);
 
-    let drafts = c.ok(
+    let drafts = c.drafts(
         "generate_test_cases",
         json!({"api_id": api, "endpoints": ["GET /items"], "test_types": ["happy_path", "security"]}),
     );
@@ -525,7 +525,7 @@ fn login_form_cases() {
     shop.set_key();
     c.ok("discover_api", shop.private_spec());
     let generate = |endpoints: &[&str], types: &[&str]| {
-        c.ok(
+        c.drafts(
             "generate_test_cases",
             json!({"api_id": api, "endpoints": endpoints, "test_types": types}),
         )["test_cases"]
@@ -551,8 +551,12 @@ fn login_form_cases() {
         &["DELETE /items/{id}", "GET /items"],
         &["happy_path", "security"],
     );
-    let last = list(&several).last().unwrap();
-    assert!(text(&last["name"]).starts_with("DELETE /items/{id}"));
+    let steps = &named(&several, "DELETE /items/{id}: valid request succeeds")["steps"];
+    let methods: Vec<_> = list(steps)
+        .iter()
+        .map(|step| text(&step["request"]["method"]))
+        .collect();
+    assert_eq!(methods, ["POST", "DELETE"]);
 }
 
 #[test]

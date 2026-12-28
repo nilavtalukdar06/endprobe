@@ -13,7 +13,9 @@ description: Start runs, follow them and look up the results
 Cases run one after another, not in parallel.
 
 > [!WARNING]
-> Runs send real requests, which may create or delete data. Use a development or staging environment.
+> Runs send real requests, which may create or delete data. Use a development or staging environment with a database you can throw away.
+
+A [protected environment](/docs/concepts/environments#protect-an-environment) refuses runs until you allow them.
 
 ## Long runs
 
@@ -33,6 +35,14 @@ Some clients stop waiting for a tool sooner. In that case, keep the default and 
 | `cancelled`          | It was stopped, or the server exited             |
 
 A completed run can still contain failed tests, so look at the counts too. They cover tests, not setup and cleanup cases.
+
+## What a run returns
+
+Failed cases come with their steps. When more than 20 cases passed, they are only counted, in `passed_not_listed`. `get_test_results` with `all_cases: true` lists every one.
+
+## Cookies
+
+Cookies that a response sets are sent with the later steps of the same case, as a browser does. They are left out of a step with `use_auth: false`, and of one that sets its own `Cookie` header. The next case starts without them.
 
 ## History
 
