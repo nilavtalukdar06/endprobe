@@ -16,6 +16,7 @@ fn prompts_come_from_the_skills() {
             "test",
             "security",
             "load",
+            "websocket",
             "mock",
             "webhooks",
             "debug",

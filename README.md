@@ -71,6 +71,7 @@ Other clients are under [Installation](#installation).
 - **File uploads** with multipart forms.
 - **Load tests** with several users, response time percentiles and thresholds.
 - **Mock servers** that stand in for an API, remember records and simulate errors.
+- **WebSockets and GraphQL subscriptions** tested with a script of messages.
 - **Webhooks** that are received, checked and replayed.
 - **Analysis** that separates likely API defects from mistakes in the test setup.
 - **Regression detection** against a saved baseline.
@@ -247,6 +248,7 @@ Ask in plain words, or start a common job with a command:
 | `/endprobe:security`    | Checks authentication and access to other users' data                       |
 | `/endprobe:load`        | Measures response times with several users                                  |
 | `/endprobe:mock`        | Runs a stand-in for an API, with errors and delays on request               |
+| `/endprobe:websocket`   | Tests WebSockets and GraphQL subscriptions                                  |
 | `/endprobe:webhooks`    | Receives webhooks, checks what they contain and replays them                |
 | `/endprobe:debug`       | Explains a failing test and finds the cause in the code                     |
 | `/endprobe:regressions` | Saves a baseline, or compares with one                                      |
@@ -343,14 +345,14 @@ Services on the internet cannot reach your computer without a tunnel. The
 
 ## Tool reference
 
-There are 73 tools.
+There are 75 tools.
 
 | Area                  | Tools                                                                                                                                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | APIs and environments | `register_api` `update_api` `unregister_api` `list_apis` `get_api_details` `register_environment` `update_environment` `switch_environment` `delete_environment`                                                                 |
 | Discovery             | `discover_api` `refresh_api_schema` `list_endpoints` `inspect_endpoint` `get_api_schema`                                                                                                                                         |
-| Requests              | `execute_request` `execute_batch_requests` `configure_auth` `set_request_variables` `delete_request_variable` `extract_response_variables` `get_execution_details`                                                               |
-| GraphQL               | `discover_graphql_schema` `list_graphql_operations` `execute_graphql` `generate_graphql_tests`                                                                                                                                   |
+| Requests              | `execute_request` `execute_batch_requests` `execute_websocket` `configure_auth` `set_request_variables` `delete_request_variable` `extract_response_variables` `get_execution_details`                                                               |
+| GraphQL               | `discover_graphql_schema` `list_graphql_operations` `execute_graphql` `execute_graphql_subscription` `generate_graphql_tests`                                                                                                                                   |
 | Load testing          | `run_load_test` `get_load_test_results` `list_load_tests` `stop_load_test`                                                                                                                                                       |
 | Mock servers          | `create_mock_server` `list_mock_servers` `set_mock_response` `reset_mock_server` `delete_mock_server` `list_received_requests` `get_received_request`                                                                            |
 | Webhooks              | `create_webhook` `list_webhooks` `wait_for_webhook` `replay_webhook` `delete_webhook`                                                                                                                                            |
@@ -469,7 +471,7 @@ logs.
 
 ## Limits
 
-- REST and GraphQL over HTTP only: no WebSocket, gRPC or scheduled runs.
+- REST, GraphQL and WebSocket only: no Socket.IO, gRPC, MQTT or scheduled runs.
 - References from an OpenAPI document to other files are not followed.
 - Load tests: up to 50 users and 300 seconds, from your own computer.
 - OAuth works with client credentials only.

@@ -80,7 +80,7 @@ export function HowItWorks() {
           <Node
             icon={<LogoMark className="size-4.5" />}
             title="Endprobe"
-            text="73 tools"
+            text="75 tools"
             className="border-foreground/30"
           />
           <Wire label="HTTP" />
@@ -299,7 +299,7 @@ const footer = [
   {
     title: "Project",
     links: [
-      ["All 73 Tools", "/tools"],
+      ["All 75 Tools", "/tools"],
       ["Contributing", "/docs/project/contributing"],
       ["Issues", site.issues],
     ],

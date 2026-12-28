@@ -9,14 +9,17 @@ description: Tell a bug in the API from a mistake in the test
 
 ## Likely API defects
 
-| Cause               | Severity | What happened                                                     |
-| ------------------- | -------- | ----------------------------------------------------------------- |
-| `security_gap`      | Critical | A request that should have been refused or sanitised was accepted |
-| `server_error`      | High     | The API returned a 5xx, usually an unhandled exception            |
-| `timeout`           | High     | The API did not answer in time                                    |
-| `validation_gap`    | Medium   | Invalid input was accepted                                        |
-| `response_mismatch` | Medium   | The status was as expected but the content was not                |
-| `unexpected_status` | Medium   | The API answered with a status the test did not expect            |
+| Cause                | Severity | What happened                                                     |
+| -------------------- | -------- | ----------------------------------------------------------------- |
+| `security_gap`       | Critical | A request that should have been refused or sanitised was accepted |
+| `server_error`       | High     | The API returned a 5xx, usually an unhandled exception            |
+| `timeout`            | High     | The API did not answer in time                                    |
+| `connection_closed`  | High     | The server closed a WebSocket before the conversation was over    |
+| `validation_gap`     | Medium   | Invalid input was accepted                                        |
+| `response_mismatch`  | Medium   | The status was as expected but the content was not                |
+| `unexpected_status`  | Medium   | The API answered with a status the test did not expect            |
+| `missing_message`    | Medium   | An expected WebSocket message did not arrive in time              |
+| `unexpected_message` | Medium   | A WebSocket message arrived that should not have                  |
 
 ## Likely test setup problems
 
@@ -25,6 +28,7 @@ description: Tell a bug in the API from a mistake in the test
 | `authentication`    | High     | The credentials in `configure_auth`, and that any token is current        |
 | `rejected_request`  | Medium   | The test data. The API may have a rule that the document does not mention |
 | `not_found`         | Medium   | The URL, the ID variables and the environment's base URL                  |
+| `not_a_websocket`   | Medium   | The path and the subprotocols. The server answered without opening one    |
 | `extraction_failed` | Medium   | The step's `extract` expression                                           |
 | `missing_variable`  | Low      | Set the variable with `set_request_variables`                             |
 | `unreachable`       | Low      | That the API is running, and the environment's base URL                   |

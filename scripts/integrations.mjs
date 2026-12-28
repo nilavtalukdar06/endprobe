@@ -19,7 +19,7 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 const image = "nilavtalukdar1/endprobe";
 const repository = "https://github.com/nilavtalukdar06/endprobe";
 const description =
-  "Discover, test, load test and mock REST and GraphQL APIs";
+  "Discover, test, load test and mock REST, GraphQL and WebSocket APIs";
 const version = read("apps/server/Cargo.toml").match(
   /^version = "(.+)"$/m,
 )[1];
